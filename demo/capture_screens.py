@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""Capture the touch UI at its native 720 x 1280, one PNG per function, for texturing the 3D model.
+
+    python demo/capture_screens.py --out mechanical/renders/screens
+
+Starts the live demo server itself and drives the plain UI page.  Needs Playwright and a Chrome or
+Chromium.  Every image shows simulated data (the status bar says so).
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+# name -> (scenario, home tile to open, extra taps)
+SCREENS = {
+    "home": ("healthy", None, []),
+    "auto_pass": ("healthy", "auto", []),
+    "cable_open": ("open_pair", "tool:cable", ["#run"]),
+    "poe": ("poe_bt", "poe", []),
+    "fiber": ("fiber_dirty", "tool:fiber", []),
+}
+
+
+async def run(a) -> None:
+    from playwright.async_api import async_playwright
+    out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
+    srv = subprocess.Popen([sys.executable, str(HERE / "serve.py"), "--port", str(a.port)],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(50):
+            try:
+                urllib.request.urlopen(f"http://127.0.0.1:{a.port}/api/info", timeout=1); break
+            except OSError:
+                time.sleep(0.2)
+        async with async_playwright() as p:
+            kw = dict(executable_path=a.chrome) if a.chrome else {}
+            b = await p.chromium.launch(args=["--no-sandbox"], **kw)
+            pg = await b.new_page(viewport={"width": 720, "height": 1280}, device_scale_factor=a.scale)
+            for name, (scenario, tile, taps) in SCREENS.items():
+                await pg.goto(f"http://127.0.0.1:{a.port}/")
+                await pg.evaluate("s => fetch('/api/sim/scenario', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({id:s})})", scenario)
+                await pg.reload(); await pg.wait_for_selector("[data-go]")
+                if tile:
+                    await pg.locator(f'[data-go="{tile}"]').click()
+                    for t in taps:
+                        await pg.locator(t).click()
+                    await pg.wait_for_timeout(4500 if tile == "auto" else 1500)
+                await pg.wait_for_timeout(400)
+                await pg.screenshot(path=str(out / f"{name}.png"))
+            await b.close()
+    finally:
+        srv.terminate()
+    print(f"{len(SCREENS)} screens in {out}")
+
+
+def main(argv=None) -> int:
+    p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    p.add_argument("--out", default=str(HERE.parent / "mechanical" / "renders" / "screens"))
+    p.add_argument("--port", type=int, default=8091)
+    p.add_argument("--scale", type=float, default=1.5)
+    p.add_argument("--chrome", default=None)
+    asyncio.run(run(p.parse_args(argv)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

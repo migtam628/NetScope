@@ -23,6 +23,10 @@ make -C coproc test                                  # coprocessor C core
 
 ![Demo](demo/screenshots/00_montage.png)
 
+**360 degree model, every port:** open `mechanical/viewer/netscope-x1-viewer.html` (one offline file: orbit, jump to a port, X-ray, explode), or watch `mechanical/renders/turntable_360.mp4`. Five openings, all on the two ends; none on the sides. See `docs/12-mechanical.md`.
+
+![Ports](mechanical/renders/45_port_sheet.png)
+
 Pick a scenario under Settings in the UI. Everything the simulator produces is labelled "Simulated data" on screen and in JSON, CSV and PDF exports.
 
 ## Architecture in brief
@@ -57,7 +61,7 @@ Why each was chosen, and what was rejected, is in `docs/02-architecture.md`.
 | `hardware/kicad/` | KiCad 9 projects. Lower (keypad / USB-C) board: real schematic, routed, rule-checked, Gerbers. Main board: block level only (ERC clean, matches the netlist, outline with placement guides); see its README for what blocks real capture |
 | `hardware/remote-terminator/` | RT-1 remote terminator: KiCad schematic and routed two-layer board (rev A, rule-checked, not fabricated), Gerbers, BOM |
 | `demo/` | Interactive demo: device shell around the real touch UI, live server and one-file offline build, screenshots and a tour video |
-| `mechanical/` | Parametric enclosure and full assembly, assembled and exploded (CadQuery): STEP, GLB, STL, 3MF, drawings, shaded images, assemble/explode animation |
+| `mechanical/` | Parametric enclosure and full assembly, assembled and exploded (CadQuery): STEP, GLB, STL, 3MF, drawings, shaded images, assemble/explode animation, 360 degree turntable and labelled port views, one-file 3D viewer |
 | `tools/` | Netlist check, schematic renderer, KiCad generators and checkers (main board, RT-1), cost roll-up, power budget |
 
 ## What is and is not claimed

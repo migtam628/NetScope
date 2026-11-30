@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetScope X1: 360 degree model and ports</title>
+<meta name="ns-glb-sha256" content="{{GLB_SHA}}">
+<style>{{CSS}}</style>
+</head>
+<body>
+<div id="app">
+  <main id="stage" aria-label="3D model of the NetScope X1">
+    <svg id="leaders" aria-hidden="true"></svg>
+    <div id="labels"></div>
+    <div id="loading">Decoding the model&hellip;</div>
+    <div id="hint">Drag to orbit &middot; scroll or pinch to zoom &middot; right-drag to pan</div>
+  </main>
+  <aside id="panel">
+    <header>
+      <h1>NetScope X1</h1>
+      <p class="sub">360&deg; model &middot; every port</p>
+    </header>
+
+    <section>
+      <h2>Ports and openings</h2>
+      <ul id="portlist"></ul>
+      <div id="detail" aria-live="polite"></div>
+      <p class="fine">Left and right sides: no ports. Back: battery door and six case screws.</p>
+    </section>
+
+    <section>
+      <h2>View</h2>
+      <div class="seg" id="views">
+        <button data-view="top">Top end</button>
+        <button data-view="bottom">Bottom end</button>
+        <button data-view="front">Front</button>
+        <button data-view="back">Back</button>
+        <button data-view="iso">3/4</button>
+      </div>
+      <label class="row"><input type="checkbox" id="spin" checked> Auto-rotate</label>
+    </section>
+
+    <section>
+      <h2>Display shows</h2>
+      <select id="screens" aria-label="Screen content"></select>
+      <p class="fine" id="screennote"></p>
+    </section>
+
+    <section>
+      <h2>Show</h2>
+      <label class="row"><input type="checkbox" id="lab" checked> Port labels</label>
+      <label class="row"><input type="checkbox" id="feat"> Front and back controls</label>
+      <label class="row"><input type="checkbox" id="xray"> X-ray housing</label>
+      <label class="row col">Explode
+        <input type="range" id="explode" min="0" max="1" step="0.01" value="0"></label>
+    </section>
+
+    <p class="note">Envelope model from the design CAD; the boards are not laid out and nothing has been built. Not a photograph. The screen is the real touch UI running on simulated data.</p>
+  </aside>
+</div>
+<script type="application/json" id="cfg">{{CFG}}</script>
+<script type="application/octet-stream" id="glb">{{GLB}}</script>
+<script>{{JS}}</script>
+</body>
+</html>

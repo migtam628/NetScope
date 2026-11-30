@@ -32,6 +32,29 @@ What the check found: with real screws in the model, the lanyard lug filled the 
 
 What these models are: envelope geometry from the floorplan (box of the part's size and height), not the makers' STEP models, on boards that are not laid out. Use them for fit, stack-up, explaining the build and checking what has to line up. **Not modelled:** the flat-flex cables between the boards and to the display (the 22.5 mm sideways jog between the boards' signal connectors is still open), the silicone keypad web (the key buttons are separate caps with a retaining flange), battery tabs and wiring, the battery door's screws (the door has no mating features yet), gasket, labels, copper and silkscreen. The display's 90 x 143.5 x 8 mm outline is still to be confirmed against the maker's drawing.
 
+## 360 degree views and every port (added 2026-11-30)
+
+The housing has **five openings for cables and cards, all on the two ends**. The left and right sides have none; the back has the battery door, six case screw holes and a lanyard hole. Seen from the front, +X is to the right.
+
+| Where | Opening | x from the centreline | Opening in the model | What it is for (design intent) |
+|---|---|---:|---|---|
+| Top end | Port A, RJ45 | -27.6 mm | 16.6 x 14.0 mm | The test port: wiremap, length and distance to fault, PoE analysis. Continuity testing, not certification |
+| Top end | microSD slot | -8.5 mm | 14.0 x 2.6 mm | An option, not populated on rev A (USB card-reader chip, DNP: `docs/14`) |
+| Top end | Port B, RJ45 | +10.0 mm | 16.6 x 14.0 mm | Uplink on the compute module's own gigabit through a MagJack: inline monitoring, two-ended throughput |
+| Top end | Port C, SFP+ cage | +33.25 mm | 15.1 x 10.4 mm | 10 Gb fiber. The controller choice is still open, so the part is not final |
+| Bottom end | USB-C | 0 mm | 9.6 x 3.9 mm | Charging (5 V input, no USB PD); the firmware design also shows exported reports as a read-only drive |
+
+| File | What it is |
+|---|---|
+| `renders/turntable_360.mp4` / `.gif` | 16 s orbit: 30 degrees above, all four sides, then underneath so the back is seen. Port labels show while their end faces the camera and the orbit slows there |
+| `renders/45_port_sheet.png` | One page: both ends labelled, with the table above |
+| `renders/40` to `44` | Top end, top end from above, bottom end, front controls, back (battery door, screws, lanyard hole), all labelled |
+| `viewer/netscope-x1-viewer.html` | One file, opens offline, no server: orbit the model, jump to either end or a port (outline, opening size, what it is for), switch the screen between five real UI screens, X-ray the housing, explode it. About 6 MB (three.js and the model are inside) |
+
+Regenerate: `python demo/capture_screens.py` (the UI on the display), `python mechanical/render_360.py` (stills and video), `python mechanical/viewer/build.py` (needs node and npm; it installs three.js and esbuild into `mechanical/viewer/node_modules`, which is not committed).
+
+**What was checked, and what was not.** `python mechanical/check_ports.py` probes the same CadQuery shells as the STEP export: the middle of each labelled opening is empty from the face inwards, the wall is solid just outside its edges, and a grid of 1080 probes on the side walls finds no void. So the labelled positions and sizes are the model's, not typed in by hand, and there is no unlabelled opening on the sides. It does **not** check what the openings are for: the functions in the table come from the design documents, and nothing has been built. The model is envelope geometry on boards that are not laid out; the screen is the real touch UI running on simulated data, so what it shows is the interface, not a measurement. The lanyard hole is blind from the front side in this model, though the comment in `enclosure.py` says it is pierced.
+
 ## Rev A concept
 
 | | |

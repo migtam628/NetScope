@@ -15,3 +15,4 @@ firmware/coproc/test_dispatch
 fp-info-cache
 *.lck
 ~*.kicad_*
+mechanical/viewer/node_modules/

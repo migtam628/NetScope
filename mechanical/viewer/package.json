@@ -1,0 +1,9 @@
+{
+  "name": "netscope-x1-viewer",
+  "private": true,
+  "description": "Build-time dependencies for the single-file 3D viewer. Nothing here ships in the HTML except the bundled three.js.",
+  "dependencies": {
+    "three": "0.187.0",
+    "esbuild": "0.28.2"
+  }
+}
