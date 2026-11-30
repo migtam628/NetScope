@@ -328,33 +328,56 @@ def main() -> int:
     probe.mkdir()
     shutil.copy(PRJ / f"{NAME}.kicad_pro", probe / "probe.kicad_pro")
     shutil.copy(PRJ / f"{NAME}.kicad_dru", probe / "probe.kicad_dru")
+    # Two-pad footprints with a LINE pad and a SYS pad 1.0 mm apart: inside a declared barrier part
+    # (exempt, the part's own rating applies) and inside an ordinary part (must be flagged).
+    barrier = sorted(design.get("barriers", {}))[0]
+    parts = [(barrier, by_domain["LINE"][4], by_domain["SYS"][4], y + 20), ("X99", by_domain["LINE"][5], by_domain["SYS"][5], y + 40)]
     script = (
         "import pcbnew, json, sys\n"
         "b = pcbnew.BOARD()\n"
-        "for net, y in json.loads(sys.argv[1]):\n"
-        "    n = pcbnew.NETINFO_ITEM(b, net); b.Add(n)\n"
+        "nets = {}\n"
+        "def net(name):\n"
+        "    if name not in nets:\n"
+        "        nets[name] = pcbnew.NETINFO_ITEM(b, name); b.Add(nets[name])\n"
+        "    return nets[name]\n"
+        "for name, y in json.loads(sys.argv[1]):\n"
         "    t = pcbnew.PCB_TRACK(b)\n"
         "    t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(100), pcbnew.FromMM(y)))\n"
         "    t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(120), pcbnew.FromMM(y)))\n"
-        "    t.SetWidth(pcbnew.FromMM(0.2)); t.SetLayer(pcbnew.F_Cu); t.SetNet(n); b.Add(t)\n"
+        "    t.SetWidth(pcbnew.FromMM(0.2)); t.SetLayer(pcbnew.F_Cu); t.SetNet(net(name)); b.Add(t)\n"
+        "for ref, a, c, y in json.loads(sys.argv[3]):\n"
+        "    f = pcbnew.FOOTPRINT(b); f.SetReference(ref); b.Add(f)\n"
+        "    for i, (name, x) in enumerate(((a, 100.0), (c, 101.5))):\n"
+        "        p = pcbnew.PAD(f); p.SetNumber(str(i + 1)); p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)\n"
+        "        p.SetShape(pcbnew.PAD_SHAPE_RECT); p.SetSize(pcbnew.VECTOR2I(pcbnew.FromMM(0.5), pcbnew.FromMM(0.5)))\n"
+        "        p.SetLayerSet(pcbnew.PAD.SMDMask()); f.Add(p)\n"
+        "        p.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))); p.SetNet(net(name))\n"
         "pcbnew.SaveBoard(sys.argv[2], b)\n")
-    made = subprocess.run(["/usr/bin/python3", "-c", script, json.dumps(tracks), str(probe / "scratch.kicad_pcb")],
-                          capture_output=True, text=True)
-    if made.returncode or not (probe / "scratch.kicad_pcb").exists():
+    made = subprocess.run(["/usr/bin/python3", "-c", script, json.dumps(tracks), str(probe / "scratch.kicad_pcb"),
+                           json.dumps(parts)], capture_output=True, text=True)
+    has_pcbnew = subprocess.run(["/usr/bin/python3", "-c", "import pcbnew"], capture_output=True).returncode == 0
+    if not has_pcbnew:
         print("isolation rules: SKIPPED, KiCad's pcbnew Python module is not available")
+    elif made.returncode or not (probe / "scratch.kicad_pcb").exists():
+        problems.append(f"isolation probe board could not be made: {made.stderr.strip()[-400:]}")
     else:
         shutil.copy(probe / "scratch.kicad_pcb", probe / "probe.kicad_pcb")
         cli("pcb", "drc", "--format", "json", "--severity-all", "-o", str(probe / "drc.json"),
             str(probe / "probe.kicad_pcb"))
-        hits = [v["description"] for v in json.loads((probe / "drc.json").read_text())["violations"]
-                if v["type"] == "clearance"]
+        found = [v for v in json.loads((probe / "drc.json").read_text())["violations"] if v["type"] == "clearance"]
+        hits = [v["description"] for v in found]
+        where = ["; ".join(i["description"] for i in v["items"]) for v in found]
+        on_parts = {ref: sum(f"of {ref}" in w for w in where) for ref, *_ in parts}
         for a, b in pairs:
-            if sum(f"isolation_{a}_{b}" in h for h in hits) != 1:
-                problems.append(f"isolation rule {a}-{b} did not flag a 1.0 mm gap (rules file not applied?)")
-        if len(hits) != len(pairs):
-            problems.append(f"isolation probe: expected {len(pairs)} clearance violations, got {len(hits)}: {hits}")
-        print(f"isolation rules: {len(hits)} of {len(pairs)} cross-domain pairs flagged at 1.0 mm, "
-              "same-domain pair at 0.4 mm not flagged")
+            if sum(f"isolation_{a}_{b}" in h for h in hits) != 2 if (a, b) == ("LINE", "SYS") else \
+                    sum(f"isolation_{a}_{b}" in h for h in hits) != 1:
+                problems.append(f"isolation rule {a}-{b} did not flag what it should (rules file not applied?)")
+        if on_parts[barrier] or on_parts["X99"] != 1 or len(hits) != len(pairs) + 1:
+            problems.append(f"isolation probe: barrier part {barrier} flagged {on_parts[barrier]} time(s) (want 0), "
+                            f"ordinary part flagged {on_parts['X99']} (want 1), {len(hits)} violations in all: {hits}")
+        print(f"isolation rules: {len(hits) - 1} of {len(pairs)} cross-domain track pairs flagged at 1.0 mm, same-domain "
+              f"pair at 0.4 mm not; a LINE/SYS pad pair 1.0 mm apart flagged in an ordinary part, exempt inside "
+              f"barrier part {barrier}")
 
     if "--pdf" in sys.argv:
         out = Path(sys.argv[sys.argv.index("--pdf") + 1]).resolve()
