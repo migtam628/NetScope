@@ -64,7 +64,7 @@ Z_PCB_BOTTOM = Z_PCB - PCB_T / 2
 RJ45_BODY_H = 13.5
 RJ45_Z = Z_PCB_BOTTOM - RJ45_BODY_H / 2     # jacks sit on the back of the PCB
 USBC_Z = Z_PCB_BOTTOM - 2.3                 # mid-mount receptacle, stays below the split line
-BOSS_R, BOSS_XY = 3.0, [(-48.5, 96.0), (48.5, 96.0), (-48.5, 0.0), (48.5, 0.0),
+BOSS_R, BOSS_XY = 3.0, [(-48.5, 88.0), (48.5, 88.0), (-48.5, 0.0), (48.5, 0.0),
                         (-48.5, -98.0), (48.5, -98.0)]
 BUMPER_T, BUMPER_Z, BUMPER_Z0 = 3.0, 30.0, -4.0   # band thickness, height, centre
 
@@ -159,7 +159,8 @@ def rear_shell() -> cq.Workplane:
             rib = cq.Workplane("XY").box(9.0, 2.0, 1.0).translate(
                 (side * (DOOR_W / 2 + 8.5), DOOR_Y - 32 + i * 8.0, Z_BACK - 0.3))
             r = r.union(rib)
-    # lanyard point: a solid lug inside the top-left corner, pierced front to back
+    # lanyard point: a solid lug inside the top-left corner, pierced front to back (the top screw bosses sit at y = 88
+    # so the lug does not fill the screw hole: assembly.py found that with the real screws)
     lug = (cq.Workplane("XY").workplane(offset=Z_BACK).center(-W / 2 + 9.5, H / 2 - 9.5)
            .circle(6.0).extrude(Z_PCB_BOTTOM - 0.8 - Z_BACK)).intersect(body())  # stops below the PCB
     r = r.union(lug)
