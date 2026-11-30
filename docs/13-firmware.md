@@ -17,6 +17,15 @@ Works on Linux, macOS and Windows (the simulator has no OS-specific code). The b
 
 Keyboard in the simulator = keypad on the device: arrows, Enter, Escape (Back), F1 (Home), F2 (context key). Double-click a text field to try the on-screen keyboard.
 
+### Interactive demo (device shell around the same UI)
+
+```
+python demo/serve.py                  # http://127.0.0.1:8090/demo/  (real engine, simulator HAL)
+python demo/build_static.py           # one offline HTML file: demo/dist/netscope-x1-demo.html
+```
+
+The page shows the touch screen inside a model of the housing with working keys and LEDs, a picker for the simulated situation and a one-minute guided tour. Everything on it is simulated data. See `demo/README.md`.
+
 ## Running against a real network from a Linux PC
 
 ```

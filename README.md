@@ -19,6 +19,10 @@ make -C coproc test                                  # coprocessor C core
 
 ![Simulator UI](docs/img/ui-simulator.png)
 
+**Interactive demo:** `python demo/serve.py`, or open `demo/dist/netscope-x1-demo.html` (one offline file). The touch screen in a model of the housing, with working keys, a situation picker and a guided tour. All simulated data; see `demo/README.md`.
+
+![Demo](demo/screenshots/00_montage.png)
+
 Pick a scenario under Settings in the UI. Everything the simulator produces is labelled "Simulated data" on screen and in JSON, CSV and PDF exports.
 
 ## Architecture in brief
@@ -52,6 +56,7 @@ Why each was chosen, and what was rejected, is in `docs/02-architecture.md`.
 | `hardware/pcb/` | Two-board floorplan (placement, not routed) with checks |
 | `hardware/kicad/` | KiCad 9 projects. Lower (keypad / USB-C) board: real schematic, routed, rule-checked, Gerbers. Main board: block level only (ERC clean, matches the netlist, outline with placement guides); see its README for what blocks real capture |
 | `hardware/remote-terminator/` | RT-1 remote terminator: KiCad schematic and routed two-layer board (rev A, rule-checked, not fabricated), Gerbers, BOM |
+| `demo/` | Interactive demo: device shell around the real touch UI, live server and one-file offline build, screenshots and a tour video |
 | `mechanical/` | Parametric enclosure and full assembly, assembled and exploded (CadQuery): STEP, GLB, STL, 3MF, drawings, shaded images, assemble/explode animation |
 | `tools/` | Netlist check, schematic renderer, KiCad generators and checkers (main board, RT-1), cost roll-up, power budget |
 

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetScope X1 - interactive demo (simulated data)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shell.css">
+</head>
+<body>
+<header class="top">
+  <h1>NetScope X1 <small>interactive demo</small></h1>
+  <span class="sim-badge" title="Every reading on this page comes from the simulator. Nothing here is a measurement made by a built instrument.">SIMULATED DATA</span>
+  <span class="mode" id="mode"></span>
+</header>
+
+<main>
+  <section id="stage" aria-label="Device">
+    <div id="device">
+      <div class="bumper"></div>
+      <div class="shell">
+        <div class="at bezel" style="--x:0;--y:30;--w:74.1;--h:122.4"></div>
+        <div class="at glass" style="--x:0;--y:30;--w:64.1;--h:112.4"></div>
+        <div class="at active" id="active" style="--x:0;--y:30;--w:62.1;--h:110.4">
+          <iframe id="screen" title="NetScope X1 touch screen (simulated)" width="720" height="1280" src="/"></iframe>
+          <div class="off" id="off"></div>
+          <div class="sheen"></div>
+        </div>
+
+        <div class="at led" data-led="pwr" title="Demo LED 1 (green): power. The firmware LED map is not defined yet; these four are a demo assumption." style="--x:-12;--y:-48;--w:2.6;--h:2.6"></div>
+        <div class="at led" data-led="link" title="Demo LED 2 (green): link up on the last link result." style="--x:-4;--y:-48;--w:2.6;--h:2.6"></div>
+        <div class="at led" data-led="poe" title="Demo LED 3 (amber): PoE seen on the last PoE result." style="--x:4;--y:-48;--w:2.6;--h:2.6"></div>
+        <div class="at led" data-led="res" title="Demo LED 4 (red/green): overall result of the last run." style="--x:12;--y:-48;--w:2.6;--h:2.6"></div>
+
+        <button class="at key" data-key="ArrowUp"    aria-label="Up"    style="--x:-22;--y:-62.5;--w:11;--h:11"><i class="g up"></i></button>
+        <button class="at key" data-key="ArrowLeft"  aria-label="Left"  style="--x:-35.5;--y:-76;--w:11;--h:11"><i class="g left"></i></button>
+        <button class="at key ok" data-key="Enter"   aria-label="OK"    style="--x:-22;--y:-76;--w:11;--h:11"><b>OK</b></button>
+        <button class="at key" data-key="ArrowRight" aria-label="Right" style="--x:-8.5;--y:-76;--w:11;--h:11"><i class="g right"></i></button>
+        <button class="at key" data-key="ArrowDown"  aria-label="Down"  style="--x:-22;--y:-89.5;--w:11;--h:11"><i class="g down"></i></button>
+
+        <button class="at key" data-key="Escape" aria-label="Back" style="--x:24;--y:-62;--w:11;--h:11"><b>Back</b></button>
+        <button class="at key" data-key="F1"     aria-label="Home" style="--x:24;--y:-77;--w:11;--h:11"><b>Home</b></button>
+        <button class="at key" data-key="F2"     aria-label="Fn (context key)" style="--x:24;--y:-92;--w:11;--h:11"><b>Fn</b></button>
+        <button class="at key power" id="power" aria-label="Power" title="Screen on / off" style="--x:38;--y:-55;--w:7;--h:7"><i class="g pwr"></i></button>
+        <div class="at vent" style="--x:37.5;--y:-77;--w:8;--h:8"></div>
+        <div class="at word" style="--x:0;--y:-102;--w:60;--h:4">NetScope X1</div>
+      </div>
+    </div>
+    <p id="caption" class="caption"></p>
+  </section>
+
+  <aside id="panel" aria-label="Demo controls">
+    <section>
+      <h2>Guided tour</h2>
+      <p class="dim">Runs through the functions on different simulated situations. Stop it any time and take over.</p>
+      <div class="row">
+        <button class="btn go" id="tour">Play tour</button>
+        <button class="btn" id="stop" hidden>Stop</button>
+      </div>
+      <ol id="steps" class="steps"></ol>
+    </section>
+
+    <section>
+      <h2>Last result</h2>
+      <div id="last" class="last dim">Run a test on the device screen.</div>
+    </section>
+
+    <section>
+      <h2>Situation <small>(what the simulator pretends is plugged in)</small></h2>
+      <p class="dim">Pick one. The screen restarts and opens the matching function.</p>
+      <div id="scenarios"></div>
+    </section>
+
+    <section>
+      <h2>Keys</h2>
+      <p class="dim">Tap the screen, press the keys on the device, or use your keyboard: arrows, Enter, Esc (Back), F1 (Home), F2 (Fn). Double-click a text field for the on-screen keyboard.</p>
+    </section>
+
+    <section class="honest">
+      <h2>What this is, and is not</h2>
+      <ul>
+        <li><b>Real:</b> the touch interface and the diagnostic engine are the project's own code.</li>
+        <li><b>Simulated:</b> every measurement. The simulator describes a situation and the engine interprets it as it would real readings. It shows how the instrument behaves; it is not evidence that a built unit works.</li>
+        <li><b>Continuity, not certification:</b> the cable test checks wiring and finds faults. It does not certify a link to a TIA or ISO category.</li>
+        <li>The four LEDs and the key labels follow the design; what each LED means is a demo assumption.</li>
+      </ul>
+      <p class="dim" id="build"></p>
+    </section>
+  </aside>
+</main>
+<div id="toast" role="status" hidden></div>
+<script src="shell.js"></script>
+</body>
+</html>

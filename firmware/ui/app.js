@@ -12,7 +12,7 @@ const api = async (path, body, method) => {
 };
 
 const state = { info: {}, tools: [], session: {}, diagnosis: null, overall: null, sessionType: null,
-  stack: [], tech: localStorage.getItem('tech') || '' };
+  stack: [], tech: (() => { try { return localStorage.getItem('tech') || ''; } catch (e) { return ''; } })() };
 
 const LABEL = { PASS: 'PASS', FAIL: 'FAIL', WARNING: 'WARNING', NOT_TESTED: 'NOT TESTED', RUNNING: 'TESTING' };
 const chip = st => `<span class="chip ${st}">${LABEL[st] || st}</span>`;

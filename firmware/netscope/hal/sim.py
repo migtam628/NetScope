@@ -223,7 +223,7 @@ class SimHal(Hal):
         base = 0.6 if local else 11.8
         return dict(host=host, sent=count, received=count if ok else 0,
                     loss_pct=0.0 if ok else 100.0,
-                    rtt_min_ms=base - 0.2 if ok else None, rtt_avg_ms=base if ok else None,
+                    rtt_min_ms=round(base - 0.2, 1) if ok else None, rtt_avg_ms=base if ok else None,
                     rtt_max_ms=round(base * 1.6, 1) if ok else None)
 
     def traceroute(self, host: str) -> list[dict]:
