@@ -5,8 +5,9 @@ for every sheet named in CAPTURED.  Each builder also declares how its
 pin-level nets refine the block netlist, so tools/check_kicad.py can prove the
 real sheet still implements the block design.
 
-Captured so far: test-port Ethernet (LAN7801, KSZ9131RNX, uplink MagJack),
-processor module, coprocessor, power.
+Captured so far: Port A (jack, relays, PoE magnetics, wiremap protection),
+test-port Ethernet (LAN7801, KSZ9131RNX, uplink MagJack), processor module,
+coprocessor, power, microSD reader.
 """
 from __future__ import annotations
 
@@ -702,8 +703,124 @@ def build_microsd(s: Sheet) -> None:
         s.text(line, (20.32, 241.3 + i * 3.81), 1.27)
 
 
+# ---- Port A sheet: test jack, relays, PoE magnetics, wiremap protection ---------------------------------
+# T1 pin map: Wurth Elektronik WE-LAN 4PPoE 1000BASE-T transformer, 24 pins at 1.27 mm.  Taken from the schematic
+# text of the 7490220123 drawing (D = PHY side, X = cable side, CD/CX = centre taps); the 7490220122 drawing itself
+# could not be read, so the same pin map is assumed for it (same series, same 24-pin body) and listed to confirm.
+# It also agrees with KiCad's Bourns PT61020EL symbol.
+WE_LAN = [(num, name, "passive", "L") for n in (1, 2, 3, 4)
+          for num, name in ((str(3 * n - 1), f"D{n}+"), (str(3 * n - 2), f"CD{n}"), (str(3 * n), f"D{n}-"))]
+WE_LAN += [(num, name, "passive", "R") for n, (p_, c_, m_) in enumerate(((23, 24, 22), (20, 21, 19), (17, 18, 16), (14, 15, 13)), 1)
+           for num, name in ((str(p_), f"X{n}+"), (str(c_), f"CX{n}"), (str(m_), f"X{n}-"))]
+# relay pin map from KiCad's G6K-2 drawing: pole 1 = common 3, normally closed 2, normally open 4;
+# pole 2 = common 6, normally closed 7, normally open 5; coil 1 (+) and 8.
+K_PAIRS = {"K1": (1, 2), "K2": (3, 6), "K3": (4, 5), "K4": (7, 8)}
+PROT1_PARTS = tuple(f"R{200 + i}" for i in range(8)) + tuple(f"D{40 + i}" for i in range(8))
+# A block part that the captured sheet splits into several real parts: block ref -> real refs.
+GROUPS: dict[str, tuple[str, ...]] = {"PROT1": PROT1_PARTS}
+# Parts the block netlist lists on a captured sheet but that sit on the lower board (tools/gen_lower.py, checked by check_lower.py).
+LOWER_BOARD_PARTS = {"BZ1", "D30", "J20", "LED1", "SW1"}
+# A block net a part belongs to that the captured sheet realises through another real part: (ref, block net) -> real ref.
+REALISED_BY: dict[tuple[str, str], str] = {("T1", "CHASSIS"): "C170"}
+TO_CONFIRM.update({
+    "T1": "Wurth 7490220122: pin map from the 7490220123 drawing text (same series, 24 pins, 1.27 mm), not from the 7490220122 "
+          "drawing itself. Footprint is KiCad's Bourns PT61020EL (same layout: pads 1.91 x 0.76, rows 14.6 mm apart); Wurth's "
+          "land-pattern text gives 0.76, 2.29, 13.97 and 14.48 mm without labels. Draw the real land pattern before layout",
+    "J10": "Amphenol RJHSE-5380: KiCad's footprint does not mark which end is the plug opening; placed with the opening toward the "
+           "top edge, as for J11. Confirm from Amphenol's RJHSE538X drawing",
+    **{k: "G6K-2F-Y: contacts read from KiCad's G6K-2 symbol drawing (3 and 6 common, 2 and 7 closed at rest, 4 and 5 open at "
+          "rest, coil 1 (+) and 8). The fail-safe rest position depends on it: confirm against Omron's terminal drawing"
+       for k in K_PAIRS}})
+REFINES.update({
+    "RELAY_COIL_LOW": ("RELAY_TEST_EN",),          # the relay driver's drain: the coils' low side
+    "BOB_SMITH": ("CT_A",),                         # star point of the four 75 Ohm terminations, in the PoE domain
+    **{f"A_CT_PHY_{x}": () for x in "ABCD"},        # PHY-side centre taps of T1
+})
+
+
+def build_port_a(s: Sheet) -> None:
+    s.paper = "A2"
+    C, R, D = "Device:C", "Device:R", "Device:D"
+    R2010, R0603, C1812 = "Resistor_SMD:R_2010_5025Metric", "Resistor_SMD:R_0603_1608Metric", "Capacitor_SMD:C_1812_4532Metric"
+    box_symbol("netscope-x1:WE-LAN-4PPOE", WE_LAN,
+               "1000BASE-T transformer, 4 centre taps, 4PPoE rated (pins from Wurth 7490220123 drawing text)")
+    s.text("Port A: the test port. Jack, four relays (LINK at rest, TEST during a wiremap scan), PoE magnetics, wiremap protection. "
+           "Sheet captured for real.", (25.4, 25.4), 2.5)
+    s.text("UNTESTED. Relay and transformer pin maps are listed to confirm against the makers' drawings (TO_CONFIRM in tools/main_sheets.py).",
+           (25.4, 33.02), 1.8)
+
+    s.text("J10: test jack, shielded RJ45 without magnetics; the shell floats with the cable side (CHASSIS)", (25.4, 55.88))
+    s.part("Connector:RJ45_Shielded", "J10", "RJHSE-5380", (63.5, 101.6),
+           {**{str(i): f"A_L{i}" for i in range(1, 9)}, "SH": "CHASSIS"}, "Connector_RJ:RJ45_Amphenol_RJHSE5380",
+           {"Manufacturer": "Amphenol", "MPN": "RJHSE-5380 (candidate)"}, ref_at=(63.5, 83.82), value_at=(63.5, 86.36))
+
+    s.text("K1-K4: one DPDT relay per pair. Coil off (rest): jack to T1 through the normally closed contacts. Coil on: jack to PROT1.",
+           (121.92, 55.88))
+    for i, (ref, (a, b)) in enumerate(K_PAIRS.items()):
+        s.part("Relay:G6K-2", ref, "G6K-2F-Y DC5", (139.7 + 63.5 * i, 101.6),
+               {"3": f"A_L{a}", "6": f"A_L{b}", "2": f"A_M{a}", "7": f"A_M{b}", "4": f"A_T{a}", "5": f"A_T{b}",
+                "1": "+5V", "8": "RELAY_COIL_LOW"},
+               "Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y", {"Manufacturer": "Omron", "MPN": "G6K-2F-Y DC5 (candidate)"},
+               ref_at=(139.7 + 63.5 * i + 12.7, 88.9), value_at=(139.7 + 63.5 * i + 12.7, 91.44))
+
+    s.text("T1: PoE-rated gigabit transformer. Cable side (right) to the relays and the PoE bridges; PHY side (left) to the KSZ9131", (406.4, 55.88))
+    s.part("netscope-x1:WE-LAN-4PPOE", "T1", "7490220122", (459.74, 101.6),
+           {"2": "A_MDI_A_P", "3": "A_MDI_A_N", "1": "A_CT_PHY_A", "5": "A_MDI_B_P", "6": "A_MDI_B_N", "4": "A_CT_PHY_B",
+            "8": "A_MDI_C_P", "9": "A_MDI_C_N", "7": "A_CT_PHY_C", "11": "A_MDI_D_P", "12": "A_MDI_D_N", "10": "A_CT_PHY_D",
+            "23": "A_M1", "22": "A_M2", "24": "CT_A", "20": "A_M3", "19": "A_M6", "21": "CT_B",
+            "17": "A_M4", "16": "A_M5", "18": "CT_C", "14": "A_M7", "13": "A_M8", "15": "CT_D"},
+           "Transformer_SMD:Transformer_Ethernet_Bourns_PT61020EL",
+           {"Manufacturer": "Wurth Elektronik", "MPN": "7490220122 (candidate)"}, ref_at=(459.74, 78.74), value_at=(459.74, 81.28))
+
+    s.text("PROT1 (8 channels): 2.2 k pulse resistor from the relay's test contact to the wiremap multiplexers, 15 V bidirectional clamp "
+           "at the multiplexer side. No resettable fuse (see notes).", (25.4, 134.62))
+    pulse = {"Manufacturer": "TBD", "MPN": "TBD: anti-surge thick film 2010, 2.2 k 1%"}
+    clamp = {"Manufacturer": "Littelfuse / Vishay", "MPN": "SMF15CA class (candidate), 15 V bidirectional"}
+    _row(s, 30.48, 165.1, [(f"R{200 + i}", R, "2k2 1% anti-surge", R2010, f"A_T{i + 1}", f"WM{i + 1}", pulse) for i in range(8)],
+         pitch=25.4)
+    _row(s, 30.48, 205.74, [(f"D{40 + i}", "Device:D_TVS", "SMF15CA", "Diode_SMD:D_SOD-123F", f"WM{i + 1}", "GND", clamp)
+                            for i in range(8)], pitch=25.4)
+
+    s.text("Q10, D48: one low-side driver for the four relay coils (about 160 mA at 5 V); D48 absorbs the coils' turn-off spike",
+           (254.0, 134.62))
+    s.part("Transistor_FET:AO3400A", "Q10", "AO3400A", (271.78, 180.34),
+           {"1": "RELAY_TEST_EN", "2": "GND", "3": "RELAY_COIL_LOW"}, "Package_TO_SOT_SMD:SOT-23",
+           {"Manufacturer": "Alpha & Omega", "MPN": "AO3400A (candidate)"}, ref_at=(279.4, 175.26), value_at=(279.4, 177.8))
+    _row(s, 304.8, 180.34, [("D48", D, "1N4148W", "Diode_SMD:D_SOD-123", "+5V", "RELAY_COIL_LOW",
+                             {"Manufacturer": "Diodes Inc.", "MPN": "1N4148W-7-F (candidate)"})])
+    s.part("Connector:TestPoint", "TP10", "COIL LOW", (335.28, 180.34), {"1": "RELAY_COIL_LOW"},
+           "TestPoint:TestPoint_Pad_D1.0mm", ref_at=(335.28, 175.26), value_at=(335.28, 177.8))
+
+    s.text("T1 PHY-side centre taps: 100 nF each to ground, as for the KSZ9131 (see the test-port sheet)", (25.4, 246.38))
+    _row(s, 30.48, 276.86, [(f"C{171 + i}", C, "100n", C0402, f"A_CT_PHY_{x}", "GND") for i, x in enumerate("ABCD")], pitch=20.32)
+    s.text("Bob Smith termination on the cable-side centre taps: 75 Ohm each to a common point, 1 nF 2 kV from there to the floating "
+           "chassis net", (139.7, 246.38))
+    _row(s, 144.78, 276.86, [(f"R{170 + i}", R, "75R 1%", R0603, f"CT_{x}", "BOB_SMITH") for i, x in enumerate("ABCD")], pitch=20.32)
+    _row(s, 233.68, 276.86, [("C170", C, "1n 2kV X7R", C1812, "BOB_SMITH", "CHASSIS",
+                              {"Manufacturer": "TBD", "MPN": "TBD: 1 nF, 2 kV, X7R, 1812"})])
+
+    notes = (
+        "Rest state is the safe state: every relay coil is off when the system is off, so the jack sees only T1 (LINK).",
+        "Relay contacts: pole 1 common 3 / closed-at-rest 2 / open-at-rest 4, pole 2 common 6 / 7 / 5, read from KiCad's G6K-2 drawing.",
+        "G6K-2F-Y DC5: 5 V coil, about 200 mW (40 mA) each, from memory of the maker's data sheet: confirm. The block design said 3 V",
+        "coils on the 5 V rail, which would need a dropper; the 5 V coil version is used instead.",
+        "RELAY_TEST_EN is held low by a 100k resistor on the coprocessor sheet while the MCU is in reset.",
+        "PROT1: the resettable fuse of the first concept is dropped, as on the remote terminator: at 57 V the 2.2 k limits the current",
+        "to about 18 mA, far below what a small resettable fuse trips at. The resistor then dissipates about 0.7 W per line while a live",
+        "57 V source stays connected (the firmware's voltage gate and the relays end it within milliseconds): the resistor must be chosen",
+        "for that overload (BOM: to be chosen). A 15 V stand-off clamp starts conducting at about 17 V and clamps near 24 V at pulse",
+        "peak: check the multiplexer inputs' absolute maximum ratings on the wiremap sheet.",
+        "The 2010 resistors are wider than the 2.5 mm LINE-to-SYS spacing rule, so they may straddle the boundary by design.",
+        "T1 centre taps: the PoE bridges are on the PoE measurement sheet. Bob Smith termination: the block netlist has it inside T1",
+        "(T1.BOB_SMITH_HV_CAP); here it is R170-R173 and C170, and tools/check_kicad.py is told so (REALISED_BY).",
+        "C170 is 1812 so that its pad gap (2.7 mm) satisfies the 2.5 mm POE-to-LINE rule without an exemption.")
+    for i, line in enumerate(notes):
+        s.text(line, (25.4, 322.58 + i * 4.445), 1.5)
+
+
 # sheet title in the block netlist -> (file stem, builder)
-CAPTURED = {"Test-port MAC and PHY, uplink port": ("02_test_port_mac_and_phy", build_test_port),
+CAPTURED = {"Port A: jack, relays, PoE magnetics, protection": ("01_port_a", build_port_a),
+            "Test-port MAC and PHY, uplink port": ("02_test_port_mac_and_phy", build_test_port),
             "Processor module, display, debug pads": ("05_processor_module", build_processor),
             "Coprocessor, keys, indicators": ("06_coprocessor", build_coprocessor),
             "Power: USB-C, charger, battery, rails": ("07_power", build_power),

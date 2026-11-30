@@ -37,20 +37,20 @@ boards:
     # system parts in the middle and right, the three ports along the top edge.
     place:
       # ---- top edge: ports -----------------------------------------------------
-      - [J10,  B, -27.0, 39.75, 16.4, 21.5, 13.5, tht, over]   # Port A, test port
+      - [J10,  B, -27.6, 39.75, 16.4, 21.5, 13.5, tht, over]   # Port A, test port
       - [J11,  B,  10.0, 37.05, 15.9, 21.9, 13.5, tht, over]   # Port B, uplink: UDE RB1-125B8G1A body, front 4 mm past the edge
       - [J32,  B,  33.25, 28.65, 14.5, 48.7, 9.8, tht, over]   # Port C, SFP+ cage, mouth through the wall
       - [J30,  B,  -8.5, 36.8,  14.0, 15.8,  1.9]              # microSD (Hirose DM3AT body), card slot faces the top wall; card end at the tab edge
       # ---- left column, back: cable side then PoE island ------------------------
-      - [K1,   B, -36.3, 22.9,  10.6,  7.4,  5.4]
-      - [K2,   B, -24.7, 22.9,  10.6,  7.4,  5.4]
-      - [K3,   B, -36.3, 14.5,  10.6,  7.4,  5.4]
-      - [K4,   B, -24.7, 14.5,  10.6,  7.4,  5.4]
-      - [T1,   B, -30.5,  2.5,  18.3, 12.2,  6.4]
+      - [K1,   B, -36.2, 24.0,  10.6,  9.4,  5.4]              # relays: 10.6 x 9.4 including pads, long side across
+      - [K2,   B, -25.0, 24.0,  10.6,  9.4,  5.4]
+      - [K3,   B, -36.2, 14.2,  10.6,  9.4,  5.4]
+      - [K4,   B, -25.0, 14.2,  10.6,  9.4,  5.4]
+      - [T1,   B, -30.5, -0.15,  17.2, 18.3,  8.8]              # WE-LAN 4PPoE: 18.3 x 14.7 body, pad rows along the long side
       - [U20,  B, -17.7, -4.5,   6.2,  5.0,  1.75]
-      - [R20,  B, -31.0, -17.0, 21.0, 19.0, 19.0, tht]         # 6 upright resistors, 2 x 3, on a fin
-      - [Q20,  B, -36.5, -31.5, 10.2,  5.6,  1.1]
-      - [PS1,  B, -22.0, -35.5, 10.5, 13.7,  3.2]
+      - [R20,  B, -31.0, -19.2, 21.0, 19.0, 19.0, tht]         # 6 upright resistors, 2 x 3, on a fin
+      - [Q20,  B, -36.5, -31.9, 10.2,  5.6,  1.1]
+      - [PS1,  B, -22.0, -35.9, 10.5, 13.7,  3.2]
       # ---- middle and right, back: processor and power ---------------------------
       - [M1,   B,  16.0, -16.5, 55.0, 40.0,  6.0]
       - [BT1,  B,  -7.5,  8.0,  10.0,  7.0,  6.0]              # battery connector (pack is off-board)
@@ -62,7 +62,7 @@ boards:
       - [U55,  B,  -6.0, 23.5,  12.0, 10.0,  3.0]
       - [U54,  B,   8.0, 22.4,   6.0,  6.0,  2.0]
       # ---- front: low-profile parts under the display ----------------------------
-      - [PROT1, F, -30.5, 18.7, 22.0,  9.0,  1.2]
+      - [PROT1, F, -30.5, 19.0, 22.5, 14.0,  1.2]              # 8 x (2010 resistor + SOD-123F clamp)
       - [U30,  F, -11.5, 22.0,   5.0,  6.4,  1.2]
       - [U31,  F,  -5.0, 22.0,   5.0,  6.4,  1.2]
       - [U32,  F, -11.5, 13.0,   3.0,  3.0,  1.1]

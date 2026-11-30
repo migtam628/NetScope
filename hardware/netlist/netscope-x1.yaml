@@ -27,7 +27,7 @@ barriers:
   K3:  {type: relay, rating: "contacts LINE<->LINE only; coil in SYS"}
   K4:  {type: relay, rating: "contacts LINE<->LINE only; coil in SYS"}
   J11: {type: integrated magnetics, rating: "1500 Vrms (MagJack internal transformer)"}
-  PROT1: {type: protection network, rating: "8x (PTC + 2k2 pulse resistor + bidirectional clamp to +/-15 V); only connected in TEST relay position on an unpowered cable"}
+  PROT1: {type: protection network, rating: "8x (2k2 pulse resistor + bidirectional 15 V clamp; no resettable fuse); only connected in TEST relay position on an unpowered cable"}
 
 components:
   # --- compute -----------------------------------------------------------

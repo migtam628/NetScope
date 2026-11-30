@@ -41,8 +41,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 from kicad_lib import children as kids, load_symbol, unq  # noqa: E402
-from main_sheets import (CAPTURED, CM5_PINS, EXTRA_OK, TO_CONFIRM, HELD_OFF, M1_NETS, MCU,  # noqa: E402
-                         NO_FOOTPRINT, OPEN_VALUES, REFINES, U40_PINS, cable_table)
+from main_sheets import (CAPTURED, CM5_PINS, EXTRA_OK, GROUPS, K_PAIRS, LOWER_BOARD_PARTS, REALISED_BY,  # noqa: E402
+                         TO_CONFIRM, WE_LAN, HELD_OFF, M1_NETS, MCU, NO_FOOTPRINT, OPEN_VALUES, REFINES, U40_PINS, cable_table)
 from gen_lower import J50 as LOWER_J50, J51 as LOWER_J51  # noqa: E402
 
 NETLIST = ROOT / "hardware/netlist/netscope-x1.yaml"
@@ -189,18 +189,32 @@ def main() -> int:
     for n in design["nets"]:
         for node in n["nodes"]:
             block_of.setdefault(node.split(".")[0], set()).add(n["name"])
-    for ref in sorted(real):
-        if ref not in design["components"]:
-            continue                                   # support parts and connectors that the block netlist does not list
+    def refined(parts) -> set:
         got = set()
         for (r, _pin), name in net_of.items():
-            if r == ref:
+            if r in parts:
                 got |= set(REFINES.get(name, (name,) if name in {n["name"] for n in design["nets"]} else ()))
+        return got
+    for ref in sorted(real_refs_yaml):                 # a block part may not silently disappear from a captured sheet
+        if ref not in real and ref not in GROUPS and ref not in LOWER_BOARD_PARTS:
+            problems.append(f"{ref}: on a captured sheet in the YAML netlist, but no such part (and no GROUPS entry) there")
+    for ref in sorted(GROUPS):
+        for member in GROUPS[ref]:
+            if member not in real:
+                problems.append(f"{ref}: GROUPS lists {member}, which is not on a captured sheet")
+    for ref in sorted({r for r in real if r in design["components"]} | set(GROUPS)):
+        got = refined(set(GROUPS.get(ref, (ref,))))
         need = block_of.get(ref, set())
         for missing in sorted(need - got):
+            by = REALISED_BY.get((ref, missing))
+            if by and missing in refined({by}):
+                continue                               # the block pin is built from another part, which does touch the net
             problems.append(f"{ref}: block net {missing} is not implemented on the captured sheet")
         for extra in sorted(got - need - set(EXTRA_OK.get(ref, {}))):
             problems.append(f"{ref}: captured sheet connects it to {extra}, which the block netlist does not")
+    for (ref, net), by in sorted(REALISED_BY.items()):
+        if net not in block_of.get(ref, set()) or by not in real:
+            problems.append(f"REALISED_BY ({ref}, {net}) -> {by}: not a block net of {ref}, or {by} is not on a captured sheet")
     # pin functions against the library symbol's alternate-function list
     sym = load_symbol(*MCU.split(":"))
     alts = {}
@@ -240,6 +254,24 @@ def main() -> int:
             got = net_of.get((ref, str(i)), "")
             if (want is None and not got.startswith("unconnected-")) or (want is not None and got != want):
                 problems.append(f"{ref} pin {i}: {got or 'nothing'} on the main board, {want} expected from the lower board")
+    # Port A: the relay rest position and the transformer windings are wired the way the block netlist names them.  Net
+    # membership alone would not notice two swapped contacts of one relay, and the rest position is the fail-safe.
+    wname = {num: name for num, name, _, _ in WE_LAN}
+    for k, (a, b) in K_PAIRS.items():
+        for pin, net in {"3": f"A_L{a}", "6": f"A_L{b}", "2": f"A_M{a}", "7": f"A_M{b}", "4": f"A_T{a}", "5": f"A_T{b}"}.items():
+            if net_of.get((k, pin)) != net:
+                problems.append(f"{k} pin {pin}: {net_of.get((k, pin))} in KiCad, {net} expected "
+                                f"(pins 2 and 7 are closed at rest and must go to T1, pins 4 and 5 to PROT1)")
+    for i in range(1, 9):
+        if net_of.get(("J10", str(i))) != f"A_L{i}":
+            problems.append(f"J10 pin {i}: {net_of.get(('J10', str(i)))} in KiCad, A_L{i} expected")
+    for n, (a, b) in enumerate(K_PAIRS.values(), 1):
+        pair = "ABCD"[n - 1]
+        want = {f"D{n}+": f"A_MDI_{pair}_P", f"D{n}-": f"A_MDI_{pair}_N", f"CD{n}": f"A_CT_PHY_{pair}",
+                f"X{n}+": f"A_M{a}", f"X{n}-": f"A_M{b}", f"CX{n}": f"CT_{pair}"}
+        for pin, name in wname.items():
+            if name in want and net_of.get(("T1", pin)) != want[name]:
+                problems.append(f"T1 pin {pin} ({name}): {net_of.get(('T1', pin))} in KiCad, {want[name]} expected")
     # every real part has a footprint and a value, except the ones openly listed as undecided
     fv = footprints_and_values(root, tmp / "fv.net")
     no_fp = {r for r in real if not fv[r][0]}

@@ -6,17 +6,17 @@ Three KiCad 9 projects, at three different levels of completeness. Read the stat
 |---|---|---|
 | `netscope-x1-lower/` | Lower board: keys, status LEDs, buzzer, USB-C | **Real capture, routed, rule-checked.** Gerbers exported. Not fabricated |
 | `../remote-terminator/kicad/rt-1/` | RT-1 remote terminator | **Real capture, routed, rule-checked.** Gerbers exported. Not fabricated |
-| `netscope-x1/` | Main board | **Five of nine sheets captured for real** (test-port Ethernet and uplink jack; processor module with display cable; coprocessor with the cables to the lower board; power; the optional microSD reader). The other four are block level. Board file: outline, placement guides, footprints of the captured sheets. Not routed |
+| `netscope-x1/` | Main board | **Six of nine sheets captured for real** (test-port jack, relays, PoE magnetics and wiremap protection; test-port Ethernet and uplink jack; processor module with display cable; coprocessor with the cables to the lower board; power; the optional microSD reader). The other three are block level. Board file: outline, placement guides, footprints of the captured sheets. Not routed |
 
 ## Why the main board is not at the same level yet
 
 A pin-accurate main-board schematic cannot be completed honestly today, for three specific reasons:
 
 1. **The fiber controller's pinout is not public.** Marvell publishes a product brief for the AQC100 and supplies the datasheet under NDA. Without it the fiber sheet cannot be captured. Either the datasheet is obtained through a distributor, or the design changes to a part or module with public documentation.
-2. **Thirteen BOM lines are still "tbd"** (`../bom/bom.csv`), among them the PoE magnetics. A part that has not been chosen has no pins to draw.
+2. **Fourteen BOM lines are still "tbd"** (`../bom/bom.csv`), among them the load FETs and the over-temperature comparator of the PoE island. A part that has not been chosen has no pins to draw.
 3. **The bench kit has not been run** (`docs/15-dev-kit-spike.md`). It decides whether the test-port MAC/PHY pair and the fiber controller work at all on this platform.
 
-Everything not blocked by those three can be captured now, sheet by sheet: the wiremap front end, Port A relays and jack, and the PoE measurement island. The coprocessor, power, processor, test-port and microSD sheets are done.
+Everything not blocked by those three can be captured now, sheet by sheet: the wiremap front end and the PoE measurement island (its load FETs and comparator wait for the bench kit). The coprocessor, power, processor, test-port, Port A and microSD sheets are done.
 
 Routing is a separate limit. The lower board and the RT-1 were routed by script with the project's own grid router (`tools/gridrouter.py`), which is adequate for low-speed two-layer boards. It does no impedance control, length matching or differential-pair routing, so it is **not** adequate for the main board's 10 Gb serial link, PCIe, USB 3 and RGMII. Those need interactive layout by someone with the tools and experience for it.
 
@@ -71,6 +71,22 @@ Regenerating: `python3 tools/gen_lower.py` (schematic), `python3 tools/layout_lo
 ## Main board (`netscope-x1/`)
 
 Open `netscope-x1/netscope-x1.kicad_pro`. The project mixes two kinds of sheet, and each sheet's title block says which it is.
+
+**Captured for real: sheet 01, Port A: test-port jack, relays, PoE magnetics, protection** (`tools/main_sheets.py`). The shielded RJ45 jack (J10, Amphenol RJHSE-5380), four DPDT relays (K1 to K4, Omron G6K-2F-Y DC5, one per pair), the 4-pair PoE transformer (T1, Würth 7490220122), eight wiremap protection channels (PROT1: R200 to R207 and D40 to D47), the relay coil driver (Q10, D48), the PHY centre-tap capacitors and the Bob Smith termination. About 35 parts.
+
+- **Rest position is LINK.** Each relay's common contact goes to the jack, its normally-closed contact to the transformer's cable-side winding, its normally-open contact to the protection network and the wiremap bus. With no coil current the cable sees only the transformer. The checker compares every contact, pin by pin, with the block netlist, because net membership alone would not notice two swapped contacts of one relay, and the rest position is the fail-safe.
+- **Protection per line:** 2.2 k anti-surge resistor in series, 15 V bidirectional clamp to ground. The 2010 resistor footprint was chosen over 1210 because its pad gap (3.4 mm) clears the 2.5 mm LINE/SYS rule; the resistor straddles the barrier. Dissipation with a live 57 V source is about 0.7 W per line until the relays drop. Calculated, not proven: test SAFE-03.
+- **No resettable fuse.** Same reasoning as RT-1: it cannot trip at fault currents of 12 to 57 mA. The block netlist text and BOM were changed to match.
+- **Coil driver:** the four 5 V coils (about 160 mA together) are switched low-side by one AO3400A, with a 1N4148W flyback diode. They are only energised during a wiremap scan, so the power budget is unchanged.
+- **PHY centre taps:** 100 nF from each PHY-side centre tap to ground (C171 to C174), as the KSZ9131 needs.
+- **Bob Smith termination:** four 75 R from the cable-side centre taps to one node, 1 nF 2 kV to the floating CHASSIS net (C170, 1812). The jack's shield also goes to CHASSIS; only the test port floats.
+
+Open on this sheet (the checker lists the footprint items):
+
+- **Footprints and pin tables to confirm against the makers' drawings:** J10 (orientation, shield pins); K1 to K4 (contact numbering is from KiCad's G6K-2 symbol; the footprint is 9.4 x 10.6 mm with the coil at one end); T1 (the 24-pin map and the land pattern). The Würth data sheet for 7490220122 could not be fetched in this session, so the pin map follows the sibling 7490220123's drawing as quoted by a distributor, and the PoE current rating per centre tap must be confirmed for 7490220122 before it is relied on: the other variants in the family differ (350 mA per tap on only the cable-side pins for 7490220120, 1500 mA for 7490220123). T1 stays a candidate until then.
+- **Housing:** J10's front is 6.5 mm past the board edge and J11's is 4 mm. The enclosure model only uses their X positions, so it does not show the difference. Either J10 moves in (and the relays and T1 with it) or the opening gets deeper; decide with the real jack drawing in layout.
+- **Floorplan changes this sheet forced:** the relays are 9.4 x 10.6 mm, not the 7.4 mm tall that was assumed, so K1 to K4, T1, PROT1, R20, Q20 and PS1 all moved by 0.2 to 2 mm. The relays' top edge is held 0.3 mm clear of J10's body.
+- **Layout:** the eight wiremap lines and the four MDI pairs cross the barrier at the relays and T1 only; routing them is a human task, with the MDI pairs at 100 ohm differential.
 
 **Captured for real: sheet 06, coprocessor** (`tools/main_sheets.py`). STM32G0B1CBU6 with its decoupling, bus pull-ups, hold-off pull-downs and series parts; the SWD pads; and the two cable connectors to the lower board. 24 parts with footprints. The pin plan is in [`coprocessor-pins.md`](coprocessor-pins.md).
 
@@ -142,8 +158,8 @@ Open on this sheet (the checker lists the footprint items):
 - **Starting values, not from a Microchip document:** RGMII series resistors (10 R), the PHY's decoupling, crystal load capacitors (15 pF for a 10 pF-load crystal with about 3 pF stray).
 - **Assumed:** the ALLPHYAD strap's polarity (pull-up = 1, by analogy with the other straps).
 - **Bench checks:** the PHY needs 10 ms of stable supply before its reset is released, and the release comes from the bridge; no EEPROM, so the test port's MAC address is set by software.
-- The Port A magnetics (T1, sheet 01) need a 100 nF capacitor per centre tap for the KSZ9131, to be drawn when sheet 01 is captured.
-- **Housing:** J11's front now sits 2.5 mm behind the inside of the top end wall (it was flush), so the plug passes through about 8 mm of wall and bumper. Check a booted plug in the printed housing; if it binds, move the board or deepen the opening. J10 should line up with J11 when sheet 01 is captured.
+- The Port A magnetics (T1, sheet 01) need a 100 nF capacitor per centre tap for the KSZ9131: drawn on sheet 01 (C171 to C174).
+- **Housing:** J11's front now sits 2.5 mm behind the inside of the top end wall (it was flush), so the plug passes through about 8 mm of wall and bumper. Check a booted plug in the printed housing; if it binds, move the board or deepen the opening. J10's front is still 2.5 mm further out than J11's (see sheet 01 below).
 
 **Captured for real: sheet 09, microSD reader (option)** (`tools/main_sheets.py`). USB2244 card reader (U60) on the module's second USB 2.0 pair, 24 MHz crystal, Hirose DM3AT push-push socket (J30), and the support parts from Microchip's USB2244 hardware design checklist (0.1 uF per 3.3 V pin, 1 uF on each internal 1.8 V output, 12.0 k bias, 1 M across the crystal, 4.7 uF on card power, 10 k / 1 uF reset, pull-down on write-protect so cards can be written). 20 parts, **all marked DNP**: the reader is not fitted on rev A, but its footprints are on the board.
 
@@ -162,7 +178,7 @@ On those sheets the project is a block diagram in KiCad form, not schematic capt
 
 | File | What it is | How it was made |
 |---|---|---|
-| `netscope-x1.kicad_sch` + `01_…` to `09_….kicad_sch` | Root sheet and nine hierarchical sheets: five captured for real (203 parts with real pins and footprints, except the open items above) and four block level (26 parts) | Generated by `tools/gen_kicad.py`: block sheets from `../netlist/netscope-x1.yaml`, captured sheets from the builders in `tools/main_sheets.py` |
+| `netscope-x1.kicad_sch` + `01_…` to `09_….kicad_sch` | Root sheet and nine hierarchical sheets: six captured for real (238 parts with real pins and footprints, except the open items above) and three block level (19 parts) | Generated by `tools/gen_kicad.py`: block sheets from `../netlist/netscope-x1.yaml`, captured sheets from the builders in `tools/main_sheets.py` |
 | `netscope-x1.kicad_sym` | Project-local library: block symbols, plus box symbols with data-sheet pin numbers for parts KiCad's library lacks | Generated |
 | `netscope-x1.kicad_pro` | Project settings. Net classes `LINE`, `POE`, `SYS` and one assignment per net | Net-class section generated; everything else is KiCad's and is kept on regeneration |
 | `netscope-x1.kicad_dru` | Custom rules: 2.5 mm between nets of different domains | Generated from `rules.isolation` in `../pcb/floorplan.yaml` |
@@ -172,10 +188,10 @@ On those sheets the project is a block diagram in KiCad form, not schematic capt
 
 Run `python tools/check_kicad.py` (needs KiCad 9 on the path). With KiCad 9.0.9 it reports:
 
-- **ERC:** 10 sheets, 0 violations at every severity. 31 nets end at a block sheet that is not captured yet; only nets explained by the block netlist are accepted as such.
-- **Block sheets:** KiCad's netlist equals the YAML netlist for the 26 block-level parts, pin for pin.
-- **Captured sheets:** every block net of every captured part is implemented at pin level, and no part touches a block net the block netlist does not give it (exceptions are listed with a reason); coprocessor pin functions against the library's alternate-function list; module pins and the polarity of 15 differential pairs; hold-off resistors; both cable pin tables; and the open items (parts without footprints, footprints or pin tables to confirm, values not chosen) must match the lists in `tools/main_sheets.py`.
-- **Net classes:** every net carries the class of its domain, sheet by sheet (347 assignments).
+- **ERC:** 10 sheets, 0 violations at every severity. 27 nets end at a block sheet that is not captured yet; only nets explained by the block netlist are accepted as such.
+- **Block sheets:** KiCad's netlist equals the YAML netlist for the 19 block-level parts, pin for pin.
+- **Captured sheets:** every block net of every captured part is implemented at pin level, and no part touches a block net the block netlist does not give it (exceptions are listed with a reason); coprocessor pin functions against the library's alternate-function list; module pins and the polarity of 15 differential pairs; hold-off resistors; both cable pin tables; on Port A, the relay contacts (which one is closed at rest), the jack pins, and the transformer's windings against the block netlist; and the open items (parts without footprints, footprints or pin tables to confirm, values not chosen) must match the lists in `tools/main_sheets.py`.
+- **Net classes:** every net carries the class of its domain, sheet by sheet (357 assignments).
 - **DRC on the board file:** 0 violations, besides the cable connectors' accepted edge overhang and silkscreen warnings left for layout. The board is not routed: open connections are counted, not failed.
 - **Isolation rules:** on a scratch board, a 1.0 mm gap between LINE and SYS, POE and SYS, and LINE and POE tracks is flagged by the matching rule, and two LINE tracks 0.4 mm apart are not. The rules exempt pad pairs inside one declared barrier part (the `barriers` list in the YAML: relays, transformer, isolators, converter, MagJack), because that spacing is the part's own rated barrier. The probe checks both sides of the exemption: a LINE/SYS pad pair 1.0 mm apart is flagged in an ordinary part and not inside a barrier part. Tracks and other parts beside a barrier part keep the full 2.5 mm.
 

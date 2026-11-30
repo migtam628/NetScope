@@ -732,6 +732,22 @@
       },
       {
         "netclass": "SYS",
+        "pattern": "A_CT_PHY_A"
+      },
+      {
+        "netclass": "SYS",
+        "pattern": "A_CT_PHY_B"
+      },
+      {
+        "netclass": "SYS",
+        "pattern": "A_CT_PHY_C"
+      },
+      {
+        "netclass": "SYS",
+        "pattern": "A_CT_PHY_D"
+      },
+      {
+        "netclass": "SYS",
         "pattern": "A_MDC"
       },
       {
@@ -869,6 +885,10 @@
       {
         "netclass": "SYS",
         "pattern": "BAT_NEG"
+      },
+      {
+        "netclass": "POE",
+        "pattern": "BOB_SMITH"
       },
       {
         "netclass": "SYS",
@@ -1281,6 +1301,10 @@
       {
         "netclass": "SYS",
         "pattern": "PWR_I2C_SDA"
+      },
+      {
+        "netclass": "SYS",
+        "pattern": "RELAY_COIL_LOW"
       },
       {
         "netclass": "SYS",

@@ -25,6 +25,7 @@ import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from kicad_lib import children, parse, unq  # noqa: E402
+from main_sheets import GROUPS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 FLOORPLAN = ROOT / "hardware/pcb/floorplan.yaml"
@@ -37,7 +38,12 @@ CX, CY = 150.0, 105.0          # board centre on the A4 page, mm
 FP_DIR = Path("/usr/share/kicad/footprints")
 TURN = {"J50": 180, "J51": 180,                           # back-side cable connectors: cable leaves at the bottom edge
         "J11": 0,                                           # back-side jack: plug opening at the top edge (FACING checks it)
-        "J30": 0}                                           # back-side microSD socket: card enters from the top edge
+        "J30": 0,                                           # back-side microSD socket: card enters from the top edge
+        "J10": 0,                                           # back-side test jack, opening toward the top edge (assumed: TO_CONFIRM)
+        "T1": 0,                                            # back-side transformer: PHY-side row toward the PHY, cable-side row at the left edge
+        # back-side relays in a 2 x 2 block: coil ends (pins 1 and 8, system side) on the outside for K1 and K3 (left)
+        # and in the middle for K2 and K4 (right), so the contact ends (line side) of neighbours face each other
+        "K1": 270, "K2": 90, "K3": 270, "K4": 90}
 FACING = {ref: (lambda f, p: all(pcbnew.ToMM(pad.GetPosition().y) < CY - p[3] + 1.0          # pads inboard of the body
                                  for pad in f.Pads() if pad.GetNumber().isdigit())
                 and next(pad for pad in f.Pads() if pad.GetNumber() == "1").GetPosition().x > pt(p[2], 0).x)  # pin 1 on the right
@@ -46,6 +52,10 @@ FACING = {ref: (lambda f, p: all(pcbnew.ToMM(pad.GetPosition().y) < CY - p[3] + 
 FACING["J11"] = lambda f, p: (max(pad.GetPosition().y for pad in f.Pads() if pad.GetNumber().startswith("L"))
                               < min(pad.GetPosition().y for pad in f.Pads() if pad.GetNumber().startswith("R")))
 # the socket's contact row is at the back of the card: further from the top edge than its card-detect pad
+for _k in ("K1", "K2", "K3", "K4"):
+    FACING[_k] = (lambda left: lambda f, p: (next(pd for pd in f.Pads() if pd.GetNumber() == "1").GetPosition().x
+                                              < next(pd for pd in f.Pads() if pd.GetNumber() == "4").GetPosition().x) == left
+                  )(_k in ("K1", "K3"))
 FACING["J30"] = lambda f, p: (min(pad.GetPosition().y for pad in f.Pads() if pad.GetNumber() in "12345678")
                               > next(pad for pad in f.Pads() if pad.GetNumber() == "10").GetPosition().y)
 
@@ -72,6 +82,20 @@ def read_netlist():
             if ref in comps:
                 pad_net[(ref, unq(children(x, "pin")[0][1]))] = unq(children(n, "name")[0][1])
     return comps, pad_net
+
+
+def prot1_slots(cx: float, cy: float) -> dict:
+    """PROT1's 16 real parts on its floorplan rectangle: two columns of four channels.  Each channel is a 2010 resistor
+    (line-side pad on the outside) and a clamp beside it (system side), so the two columns mirror each other and the
+    line-side pads end up on the outer edges, 22 mm apart.  ref -> (x, y, orientation)."""
+    out = {}
+    for i in range(8):
+        col, row = divmod(i, 4)
+        y = cy + (1.5 - row) * 3.5
+        sign = -1 if col == 0 else 1                      # column 0 on the left: resistor outside, clamp inside
+        out[f"R{200 + i}"] = (cx + sign * 8.0, y, 0 if col == 0 else 180)
+        out[f"D{40 + i}"] = (cx + sign * 2.3, y, 0 if col == 0 else 180)
+    return out
 
 
 def pt(x: float, y: float) -> "pcbnew.VECTOR2I":
@@ -138,7 +162,9 @@ def main() -> None:
         netinfo[name] = pcbnew.NETINFO_ITEM(board, name)
         board.Add(netinfo[name])
     placed, parked = 0, 0
+    parked_parts = []
     spot = {p[0]: p for p in main_board["place"]}
+    slots = prot1_slots(*spot["PROT1"][2:4]) if "PROT1" in GROUPS else {}
     for ref in sorted(comps):
         lib, name = comps[ref]["footprint"].split(":")
         f = pcbnew.FootprintLoad(str(FP_DIR / f"{lib}.pretty"), name)
@@ -158,12 +184,33 @@ def main() -> None:
             centre = box.Centre()
             f.Move(pcbnew.VECTOR2I(pt(x, y).x - centre.x, pt(x, y).y - centre.y))
             placed += 1
+        elif ref in slots:                                 # a part of a block part that has a floorplan rectangle
+            x, y, turn = slots[ref]
+            f.SetPosition(pt(x, y))
+            f.SetOrientationDegrees(turn)
+            centre = f.GetCourtyard(pcbnew.F_CrtYd).BBox().Centre()
+            f.Move(pcbnew.VECTOR2I(pt(x, y).x - centre.x, pt(x, y).y - centre.y))
+            placed += 1
         else:                                              # no floorplan position yet: parked beside the board
-            f.SetPosition(pt(-main_board["size"][0] / 2 - 8 - 5 * (parked // 12), 40 - 6 * (parked % 12)))
+            parked_parts.append(f)
             parked += 1
         for pad in f.Pads():
             if (ref, pad.GetNumber()) in pad_net:
                 pad.SetNet(netinfo[pad_net[(ref, pad.GetNumber())]])
+    # Parked parts are packed into columns left of the board, 3 mm apart: nothing overlaps and parts of different
+    # electrical domains stay beyond the 2.5 mm isolation spacing, so parking never causes a DRC finding.
+    gap, y_top, y_bottom = 3.0, 44.0, -76.0
+    col_right, col_width, y = -main_board["size"][0] / 2 - 12.0, 0.0, y_top
+    for f in sorted(parked_parts, key=lambda q: q.GetReference()):
+        box = f.GetBoundingBox(False, False)
+        w, h = pcbnew.ToMM(box.GetWidth()), pcbnew.ToMM(box.GetHeight())
+        if y - h < y_bottom:
+            col_right -= col_width + gap
+            col_width, y = 0.0, y_top
+        target = pt(col_right - w / 2, y - h / 2)
+        f.Move(pcbnew.VECTOR2I(target.x - box.Centre().x, target.y - box.Centre().y))
+        y -= h + gap
+        col_width = max(col_width, w)
     for ref, check in FACING.items():                      # flipped connectors are easy to get facing the wrong way
         f = board.FindFootprintByReference(ref)
         if f and not check(f, spot[ref]):
