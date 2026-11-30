@@ -82,7 +82,7 @@ def test_param_keys_match_what_the_ui_sends(builder):
 
 def test_build_writes_one_self_contained_file(builder, tmp_path):
     out = builder.build(tmp_path / "demo.html")
-    page = out.read_text()
+    page = out.read_text(encoding="utf-8")
     assert "srcdoc=" in page and "window.NS_STATIC=true" in page and "__NS_SNAP__" in page
     assert "__nsExport" in page                       # report export patched for the offline copy
     assert 'href="/ui/' not in page and 'src="/ui/' not in page      # nothing fetched from a server
@@ -92,7 +92,7 @@ def test_build_writes_one_self_contained_file(builder, tmp_path):
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_offline_shim_replays_exactly_what_the_engine_produced(snap, tmp_path):
     f = tmp_path / "snap.json"
-    f.write_text(json.dumps(snap))
+    f.write_text(json.dumps(snap), encoding="utf-8")
     p = subprocess.run(["node", str(Path(__file__).with_name("demo_shim_harness.js")),
                         str(DEMO / "web" / "static-api.js"), str(f)],
                        capture_output=True, text=True, timeout=180)
@@ -133,7 +133,7 @@ def test_live_demo_app_serves_shell_ui_and_api(tmp_path):
 
 def test_committed_offline_copy_is_current(builder):
     """Edit the UI, the engine, the simulator or the demo without rebuilding and this fails."""
-    page = (DEMO / "dist" / "netscope-x1-demo.html").read_text()
+    page = (DEMO / "dist" / "netscope-x1-demo.html").read_text(encoding="utf-8")
     m = re.search(r'window\.NS_INPUTS="([0-9a-f]{64})"', page)
     assert m, "demo/dist/netscope-x1-demo.html has no input fingerprint: run python demo/build_static.py"
     assert m.group(1) == builder.inputs_hash(), \

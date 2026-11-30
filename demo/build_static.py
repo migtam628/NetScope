@@ -73,10 +73,11 @@ def run_one(hal, tool_id: str, params: dict) -> dict:
 
 
 def _same(a: dict, b: dict) -> bool:
-    """Equal apart from the wall-clock `started` stamp, which differs between any two runs."""
+    """Equal apart from wall-clock fields (`started`, and `duration_s`, which varies with the OS clock's
+    granularity: Windows ticks at about 16 ms), which differ between any two runs."""
     def strip(d):
         return json.dumps(json.loads(json.dumps(d, default=str),
-                                     object_hook=lambda o: {k: v for k, v in o.items() if k != "started"}),
+                                     object_hook=lambda o: {k: v for k, v in o.items() if k not in ("started", "duration_s")}),
                           sort_keys=True)
     return strip(a) == strip(b)
 
@@ -139,7 +140,8 @@ def inputs_hash() -> str:
              *sorted(WEB.iterdir()), Path(__file__).resolve()]
     for f in files:
         if f.is_file():
-            h.update(f.relative_to(ROOT).as_posix().encode() + b"\0" + f.read_bytes() + b"\0")
+            data = f.read_bytes().replace(b"\r\n", b"\n")      # a Windows checkout may have CRLF line endings
+            h.update(f.relative_to(ROOT).as_posix().encode() + b"\0" + data + b"\0")
     return h.hexdigest()
 
 
@@ -157,10 +159,10 @@ def script_safe(js: str) -> str:
 
 
 def build_screen(snap: dict) -> str:
-    page = (UI / "index.html").read_text()
-    css = (UI / "style.css").read_text()
-    app = script_safe((UI / "app.js").read_text())
-    shim = script_safe((WEB / "static-api.js").read_text())
+    page = (UI / "index.html").read_text(encoding="utf-8")
+    css = (UI / "style.css").read_text(encoding="utf-8")
+    app = script_safe((UI / "app.js").read_text(encoding="utf-8"))
+    shim = script_safe((WEB / "static-api.js").read_text(encoding="utf-8"))
     app = _once(app, "location.href = `/api/reports/${id}/export.${b.dataset.x}`;",
                 "window.__nsExport(id, b.dataset.x);", "report export link")
     data = json.dumps(snap, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
@@ -174,9 +176,9 @@ def build_screen(snap: dict) -> str:
 def build(out: Path) -> Path:
     snap = snapshot()
     screen = build_screen(snap)
-    shell = (WEB / "index.html").read_text()
-    css = (WEB / "shell.css").read_text()
-    js = script_safe((WEB / "shell.js").read_text())
+    shell = (WEB / "index.html").read_text(encoding="utf-8")
+    css = (WEB / "shell.css").read_text(encoding="utf-8")
+    js = script_safe((WEB / "shell.js").read_text(encoding="utf-8"))
     stamp = (f"Offline copy built {datetime.date.today().isoformat()} from NetScope {__version__} by "
              "demo/build_static.py. Results are replayed from the real engine's output for each situation.")
     mode = (f"<script>window.NS_STATIC=true;window.NS_BUILD={json.dumps(stamp)};"
@@ -185,7 +187,7 @@ def build(out: Path) -> Path:
     shell = _once(shell, '<script src="shell.js"></script>', f"{mode}<script>{js}</script>", "shell script tag")
     shell = _once(shell, ' src="/"></iframe>', f' srcdoc="{html.escape(screen, quote=True)}"></iframe>', "screen iframe")
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(shell)
+    out.write_text(shell, encoding="utf-8")
     return out
 
 
