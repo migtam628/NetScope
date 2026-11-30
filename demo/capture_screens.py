@@ -5,6 +5,11 @@
 
 Starts the live demo server itself and drives the plain UI page.  Needs Playwright and a Chrome or
 Chromium.  Every image shows simulated data (the status bar says so).
+
+    python demo/capture_screens.py --product X2 --out mechanical/renders/x2/screens
+
+--product only rewrites the heading on the home screen, which the UI hard-codes as "NetScope X1": the X2 would
+run the same firmware, and there is no X2 firmware or X2 screen yet.  Nothing else on the screen is touched.
 """
 from __future__ import annotations
 
@@ -51,6 +56,8 @@ async def run(a) -> None:
                     for t in taps:
                         await pg.locator(t).click()
                     await pg.wait_for_timeout(4500 if tile == "auto" else 1500)
+                if a.product:
+                    await pg.evaluate("p => { for (const h of document.querySelectorAll('h1')) if (h.textContent.trim() === 'NetScope X1') h.textContent = p; }", f"NetScope {a.product}")
                 await pg.wait_for_timeout(400)
                 await pg.screenshot(path=str(out / f"{name}.png"))
             await b.close()
@@ -65,6 +72,7 @@ def main(argv=None) -> int:
     p.add_argument("--port", type=int, default=8091)
     p.add_argument("--scale", type=float, default=1.5)
     p.add_argument("--chrome", default=None)
+    p.add_argument("--product", default=None, help='rewrite the home heading "NetScope X1" to "NetScope <product>" (X2 images)')
     asyncio.run(run(p.parse_args(argv)))
     return 0
 

@@ -1,7 +1,7 @@
-"""The committed 3D viewer must carry the committed model and describe the housing's real openings.
+"""The committed 3D viewers must carry the committed models and describe the housings' real openings.
 
-The viewer is built by mechanical/viewer/build.py (needs node and CadQuery, so CI cannot rebuild it); this
-checks the committed copy, so a changed GLB without a rebuilt viewer fails here.
+The viewers are built by mechanical/viewer/build.py (needs node and CadQuery, so CI cannot rebuild them); this
+checks the committed copies, so a changed GLB without a rebuilt viewer fails here. X1 and X2 are both covered.
 """
 import base64
 import hashlib
@@ -9,37 +9,85 @@ import json
 import re
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
-VIEWER = ROOT / "mechanical" / "viewer" / "netscope-x1-viewer.html"
-GLB = ROOT / "mechanical" / "out" / "netscope_x1_assembled.glb"
-HTML = VIEWER.read_text(encoding="utf-8")
+MECH = ROOT / "mechanical"
+
+VARIANTS = {
+    "x1": dict(viewer=MECH / "viewer" / "netscope-x1-viewer.html", glb=MECH / "out" / "netscope_x1_assembled.glb",
+               keys=["A", "SD", "B", "C", "USB"], top=4, label="NetScope X1"),
+    "x2": dict(viewer=MECH / "viewer" / "netscope-x2-viewer.html", glb=MECH / "out" / "x2" / "netscope_x2_assembled.glb",
+               keys=["A", "SD", "B", "C", "VFL", "USB"], top=5, label="NetScope X2"),
+}
 
 
-def _block(tag_id):
-    m = re.search(r'<script type="[^"]+" id="%s">(.*?)</script>' % tag_id, HTML, re.S)
+def _html(v):
+    return VARIANTS[v]["viewer"].read_text(encoding="utf-8")
+
+
+def _block(html, tag_id):
+    m = re.search(r'<script type="[^"]+" id="%s">(.*?)</script>' % tag_id, html, re.S)
     assert m, tag_id
     return m.group(1)
 
 
-def test_viewer_embeds_the_committed_model():
-    sha = re.search(r'name="ns-glb-sha256" content="([0-9a-f]{64})"', HTML).group(1)
-    assert sha == hashlib.sha256(GLB.read_bytes()).hexdigest(), "model changed: rerun mechanical/viewer/build.py"
-    data = base64.b64decode(_block("glb").strip())
+def _cfg(v):
+    return json.loads(_block(_html(v), "cfg").replace("<\\/", "</"))
+
+
+@pytest.mark.parametrize("v", VARIANTS)
+def test_viewer_embeds_the_committed_model(v):
+    html, glb = _html(v), VARIANTS[v]["glb"]
+    sha = re.search(r'name="ns-glb-sha256" content="([0-9a-f]{64})"', html).group(1)
+    assert sha == hashlib.sha256(glb.read_bytes()).hexdigest(), "model changed: rerun mechanical/viewer/build.py"
+    data = base64.b64decode(_block(html, "glb").strip())
     assert data[:4] == b"glTF" and hashlib.sha256(data).hexdigest() == sha
 
 
-def test_viewer_lists_exactly_the_five_openings():
-    cfg = json.loads(_block("cfg").replace("<\\/", "</"))
-    assert [p["key"] for p in cfg["ports"]] == ["A", "SD", "B", "C", "USB"]
+@pytest.mark.parametrize("v", VARIANTS)
+def test_viewer_lists_exactly_the_real_openings(v):
+    cfg = _cfg(v)
+    assert cfg["name"] == v and cfg["label"] == VARIANTS[v]["label"]
+    assert [p["key"] for p in cfg["ports"]] == VARIANTS[v]["keys"]
     assert {p["face"] for p in cfg["ports"]} == {"top", "bottom"}, "ports are on the two ends only"
-    assert sum(p["face"] == "top" for p in cfg["ports"]) == 4
+    assert sum(p["face"] == "top" for p in cfg["ports"]) == VARIANTS[v]["top"]
     text = " ".join(p["detail"] + p["status"] for p in cfg["ports"]).lower()
     assert "not populated on rev a" in text, "the microSD slot is an option"
     assert "undecided" in text or "still open" in text, "port C's controller is not chosen"
 
 
-def test_viewer_is_self_contained_and_says_what_it_is():
-    assert not re.search(r'(src|href)="https?://', HTML), "must work offline"
-    assert "Not a photograph" in HTML and "simulated data" in HTML
-    cfg = json.loads(_block("cfg").replace("<\\/", "</"))
+@pytest.mark.parametrize("v", VARIANTS)
+def test_viewer_is_self_contained_and_says_what_it_is(v):
+    html = _html(v)
+    assert not re.search(r'(src|href)="https?://', html), "must work offline"
+    assert "Not a photograph" in html and "simulated data" in html
+    assert VARIANTS[v]["label"] in html
+    cfg = _cfg(v)
     assert all(s["src"].startswith("data:image/jpeg;base64,") for s in cfg["screens"] if s["id"] != "off")
+
+
+def test_x1_viewer_has_no_vfl_and_does_not_mention_the_x2():
+    cfg = _cfg("x1")
+    assert "VFL" not in [p["key"] for p in cfg["ports"]]
+    assert "VFL key" not in [f["short"] for f in cfg["features"]]
+    assert "NetScope X2" not in _html("x1")
+
+
+def test_x2_viewer_marks_the_vfl_as_proposed_not_designed():
+    cfg = _cfg("x2")
+    vfl = next(p for p in cfg["ports"] if p["key"] == "VFL")
+    assert vfl["face"] == "top" and vfl["shape"] == "round"
+    assert vfl["status"] == "proposed, not designed"
+    text = vfl["detail"].lower()
+    for open_item in ("laser safety", "driver", "emission indicator"):
+        assert open_item in text, f"the VFL text must say {open_item} is still open"
+    assert "VFL key" in [f["short"] for f in cfg["features"]]
+    assert next(f for f in cfg["features"] if f["short"] == "VFL key")["face"] == "front"
+
+
+def test_x2_viewer_says_it_is_a_concept_and_shows_the_x1_ui():
+    html = _html("x2")
+    assert "concept derived from the X1" in html
+    assert "no VFL screen" in html
+    assert "placeholders" in html

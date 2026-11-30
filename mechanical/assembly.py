@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""NetScope X1 full assembly, assembled and exploded (CadQuery).
+"""NetScope X1 / X2 full assembly, assembled and exploded (CadQuery).
 
     python mechanical/assembly.py            # models + report into mechanical/out/
     python mechanical/render_assembly.py     # images and animation into mechanical/renders/
+    NETSCOPE_VARIANT=x2 python mechanical/assembly.py    # the X2, into mechanical/out/x2/
 
 Everything here is built from the same source as the housing: the shells,
 bumper and door come from enclosure.py, the boards from
@@ -36,6 +37,8 @@ NETLIST = yaml.safe_load((Path(__file__).resolve().parents[1] / "hardware/netlis
 EXPLODE = {"front_shell": 120.0, "key_buttons": 92.0, "display": 62.0, "board_screws": 42.0,
            "main_board": 22.0, "lower_board": 22.0, "battery": -22.0, "rear_shell": -52.0,
            "case_screws": -92.0, "battery_door": -112.0, "bumper": -150.0}
+if E.HAS_VFL:
+    EXPLODE["vfl_module"] = 22.0                      # travels with the boards
 GROUP_ORDER = list(EXPLODE)
 
 METAL, BLACK, ALU = (0.76, 0.78, 0.81), (0.07, 0.07, 0.08), (0.58, 0.61, 0.65)
@@ -137,7 +140,7 @@ def display_items() -> list[Item]:
 def key_items() -> list[Item]:
     lower = E.FLOORPLAN["boards"]["lower"]
     items, n = [], 0
-    z_top = E.Z_PCB + E.PCB_T / 2 + 9.5              # top of the key switches
+    z_top = E.Z_PCB + E.PCB_T / 2 + E.SW_H           # top of the key switches
     z_in, z_out = E.Z_FRONT - E.WALL, E.Z_FRONT - 0.6    # inside face of the front wall, cap top
     for ref, side, x, y, *_ in E._placements(lower):
         if ref != "SW1":
@@ -152,6 +155,13 @@ def key_items() -> list[Item]:
 
 
 def cell_items() -> list[Item]:
+    if E.PACK is not None:                          # X2: flat pouch cells, with a tab at the top end of each
+        items = []
+        for i, (x, y, z, w, l, t) in enumerate(E.pack_cells(), 1):
+            body = cq.Workplane("XY").box(w, l, t).edges("|Z").fillet(1.0).translate((x, y, z))
+            tab = cq.Workplane("XY").box(8.0, 3.0, 0.4).translate((x, y + l / 2 + 1.5, z))
+            items.append(Item(f"cell_{i}", "battery", body.union(tab).val(), (0.12, 0.32, 0.72)))
+        return items
     z = E.Z_BACK + E.WALL + 0.6 + E.CELL_D / 2
     items = []
     for i, k in enumerate((-1, 0, 1), 1):
@@ -167,9 +177,9 @@ def cell_items() -> list[Item]:
 def screw_items() -> list[Item]:
     items = []
     z0 = E.Z_BACK + 6.0                                   # counterbore floor
-    for i, (x, y) in enumerate(E.BOSS_XY, 1):             # M2.5 x 25, head in the rear counterbore
+    for i, (x, y) in enumerate(E.BOSS_XY, 1):             # M2.5 x 25 (X1) / x 16 (X2), head in the rear counterbore
         s = cq.Workplane("XY").add(cyl(x, y, z0 - 2.0, z0, 4.6)).union(
-            cq.Workplane("XY").add(cyl(x, y, z0, z0 + 25.0, 2.5))).val()
+            cq.Workplane("XY").add(cyl(x, y, z0, z0 + E.CASE_SCREW_L, 2.5))).val()
         items.append(Item(f"case_screw_{i}", "case_screws", s, METAL))
     zf = E.Z_PCB + E.PCB_T / 2                            # M2.5 x 6, head on the board's front face
     for i, (x, y) in enumerate(E.mounting_holes(), 1):
@@ -188,12 +198,27 @@ def insert_items() -> list[Item]:
     return out
 
 
+def vfl_items() -> list[Item]:
+    """X2 only: ferrule adapter, laser module and the 2.5 mm ferrule seen in the opening (envelopes, no part chosen)."""
+    y_end, ax = E.H / 2 - 0.4, cq.Vector(0, 1, 0)
+    c = cq.Vector(E.VFL_X, 0, E.VFL_Z)
+    adapter = cq.Workplane("XY").add(cq.Solid.makeCylinder(E.VFL_TUBE_D / 2, 16.0, cq.Vector(c.x, y_end - 16.0, c.z), ax))
+    adapter = adapter.cut(cq.Solid.makeCylinder(2.9, 7.0, cq.Vector(c.x, y_end - 7.0, c.z), ax))     # the sleeve
+    laser = cq.Solid.makeCylinder(3.5, E.VFL_TUBE_L - 16.0, cq.Vector(c.x, y_end - E.VFL_TUBE_L, c.z), ax)
+    ferrule = cq.Solid.makeCylinder(1.25, 7.0, cq.Vector(c.x, y_end - 7.2, c.z), ax)                # 2.5 mm ferrule
+    return [Item("vfl_adapter", "vfl_module", adapter.val(), METAL),
+            Item("vfl_laser_module", "vfl_module", laser, (0.30, 0.07, 0.07)),
+            Item("vfl_ferrule", "vfl_module", ferrule, (0.92, 0.20, 0.16))]
+
+
 def all_items() -> list[Item]:
     items = [Item("shell_front", "front_shell", E.front_shell().val(), (0.13, 0.16, 0.19)),
              Item("shell_rear", "rear_shell", E.rear_shell().val(), (0.13, 0.16, 0.19)),
              Item("door", "battery_door", E.battery_door().val(), (0.22, 0.26, 0.31)),
              Item("bumper_band", "bumper", E.bumper().val(), (1.0, 0.80, 0.22))]
     items += insert_items() + key_items() + display_items() + cell_items() + screw_items()
+    if E.HAS_VFL:
+        items += vfl_items()
     items += board_items("main") + board_items("lower")
     return items
 
@@ -204,7 +229,7 @@ def assembly(items: list[Item], t: float = 0.0, component_t: float = 0.0, only: 
     """Nested assembly: one sub-assembly per group, moved along Z by t * EXPLODE[group].
     component_t additionally lifts every board part off its board (front-side parts up,
     back-side parts down) so a board comes apart into layers and single components."""
-    top = cq.Assembly(name="netscope_x1")
+    top = cq.Assembly(name=f"netscope_{E.NAME}")
     groups: dict[str, cq.Assembly] = {}
     for it in items:
         if only and it.group not in only:
@@ -270,7 +295,7 @@ def main() -> int:
         by_group[it.group] = by_group.get(it.group, 0) + 1
 
     assembled, exploded = assembly(items, 0.0), assembly(items, 1.0)
-    outs = {"netscope_x1_assembled": assembled, "netscope_x1_exploded": exploded,
+    outs = {f"netscope_{E.NAME}_assembled": assembled, f"netscope_{E.NAME}_exploded": exploded,
             "main_board_assembled": assembly(items, 0.0, 0.0, {"main_board"}),
             "main_board_exploded": assembly(items, 0.0, 1.0, {"main_board"}),
             "lower_board_assembled": assembly(items, 0.0, 0.0, {"lower_board"}),
@@ -287,7 +312,7 @@ def main() -> int:
     bb_e = exploded.toCompound().BoundingBox()
     main_parts = [i for i in items if i.group == "main_board" and i.ref != "PCB"]
     lower_parts = [i for i in items if i.group == "lower_board" and i.ref != "PCB"]
-    report = ["# Assembly model report", "",
+    report = [f"# Assembly model report ({E.LABEL})", "",
               "Generated by `mechanical/assembly.py`. Envelope geometry for fit and review, not the makers' models.", "",
               f"- Solids: {len(items)} in {len(by_group)} groups. Main board: bare PCB + {len(main_parts)} part envelopes; "
               f"lower board: bare PCB + {len(lower_parts)}.",

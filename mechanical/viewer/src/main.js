@@ -1,4 +1,4 @@
-// NetScope X1 viewer: loads the assembled GLB embedded in the page and lets you look at every port.
+// NetScope X1 / X2 viewer: loads the assembled GLB embedded in the page and lets you look at every port.
 // Positions are CAD coordinates (front = +Z, Y along the length). The GLB root node carries the Z-up to Y-up
 // rotation, so anything added to a CAD group node uses CAD coordinates directly.
 import * as THREE from 'three';
@@ -20,7 +20,7 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(28, 1, 5, 4000);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.dampingFactor = 0.08;
-controls.minDistance = 60; controls.maxDistance = 1200;
+controls.minDistance = 60; controls.maxDistance = 1600;
 controls.autoRotate = true; controls.autoRotateSpeed = 1.4;
 controls.minPolarAngle = 0.0005; controls.maxPolarAngle = Math.PI - 0.0005;
 
@@ -32,14 +32,16 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const cadToWorld = (x, y, z) => V(x, z, -y);             // what the GLB root rotation does
 
 // ---- views (world space: Y up, device lies screen-up, top end towards -Z)
-const END_DIST = 210;
+// S is 1 for the X1 (108 x 212 mm): the camera distances below were set for that size and grow with the device.
+const S = Math.max(CFG.dims.W / 108, CFG.dims.H / 212);
+const YE = CFG.dims.H / 2 - 6;
 const endDir = (face) => face === 'top' ? V(0, 0.48, -0.88) : V(0, 0.48, 0.88);
 const VIEWS = {
-  iso: { t: V(0, 0, 0), p: V(250, 230, 330) },
-  top: { t: cadToWorld(0, 100, 0), p: cadToWorld(0, 100, 0).add(endDir('top').multiplyScalar(340)) },
-  bottom: { t: cadToWorld(0, -100, 0), p: cadToWorld(0, -100, 0).add(endDir('bottom').multiplyScalar(340)) },
-  front: { t: V(0, 0, 0), p: V(0, 560, 1) },
-  back: { t: V(0, 0, 0), p: V(0, -560, -1) },
+  iso: { t: V(0, 0, 0), p: V(250 * S, 230 * S, 330 * S) },
+  top: { t: cadToWorld(0, YE, 0), p: cadToWorld(0, YE, 0).add(endDir('top').multiplyScalar(340 * S)) },
+  bottom: { t: cadToWorld(0, -YE, 0), p: cadToWorld(0, -YE, 0).add(endDir('bottom').multiplyScalar(340 * S)) },
+  front: { t: V(0, 0, 0), p: V(0, 560 * S, 1) },
+  back: { t: V(0, 0, 0), p: V(0, -560 * S, -1) },
 };
 camera.position.copy(VIEWS.iso.p); controls.target.copy(VIEWS.iso.t); controls.update();
 
@@ -66,7 +68,7 @@ let selected = null;
 
 function build(gltf) {
   scene.add(gltf.scene);
-  root = gltf.scene.getObjectByName('netscope_x1');
+  root = gltf.scene.getObjectByName('netscope_' + CFG.name);
   for (const g of CFG.order) nodes[g] = root.getObjectByName(g);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
@@ -98,7 +100,7 @@ function build(gltf) {
     polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   for (const p of CFG.ports) {
     const y = (p.face === 'top' ? 1 : -1) * (CFG.dims.H / 2);
-    const f = new THREE.Mesh(frameGeom(p.w, p.h), frameMat.clone());
+    const f = new THREE.Mesh(p.shape === 'round' ? ringGeom(p.w) : frameGeom(p.w, p.h), frameMat.clone());
     f.rotation.x = p.face === 'top' ? -Math.PI / 2 : Math.PI / 2;
     f.position.set(p.x, y + (p.face === 'top' ? 0.15 : -0.15), p.z);
     nodes.rear_shell.add(f); frames[p.key] = f;
@@ -106,11 +108,18 @@ function build(gltf) {
       dy: (p.face === 'top' ? -1 : 1) * (46 + 34 * p.row), dx: p.dx * 3 });
   }
   for (const f of CFG.features) {
-    addLabel({ kind: 'feat', key: f.text, text: f.short, node: nodes[f.node], pos: f.at, normal: [0, 0, f.face === 'front' ? 1 : -1], dy: 0, dx: 0, face: f.face });
+    addLabel({ kind: 'feat', key: f.text, text: f.short, node: nodes[f.node], pos: f.at, normal: [0, 0, f.face === 'front' ? 1 : -1], dy: f.dy || 0, dx: 0, face: f.face });
   }
   applyState();
   $('#loading').remove();
   window.nsViewer.ready = true;
+}
+
+function ringGeom(d, t = 0.6) {                      // round opening (the X2's VFL port)
+  const sh = new THREE.Shape(); sh.absarc(0, 0, d / 2 + t, 0, Math.PI * 2, false);
+  const hole = new THREE.Path(); hole.absarc(0, 0, d / 2, 0, Math.PI * 2, true);
+  sh.holes.push(hole);
+  return new THREE.ShapeGeometry(sh, 48);
 }
 
 function frameGeom(w, h, t = 0.6) {
@@ -171,7 +180,7 @@ function select(key, fly_) {
     s.appendChild(tag); s.append(`Opening in the model: ${p.w.toFixed(1)} x ${p.h.toFixed(1)} mm`); d.appendChild(s);
     if (fly_) {
       const c = cadToWorld(p.x, (p.face === 'top' ? 1 : -1) * (CFG.dims.H / 2 - 4), p.z);
-      flyTo(c, c.clone().add(endDir(p.face).multiplyScalar(180)));
+      flyTo(c, c.clone().add(endDir(p.face).multiplyScalar(180 * S)));
     }
   }
 }

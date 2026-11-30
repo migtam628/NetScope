@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Check that the ports the 360 renders and the viewer label are the openings the housing really has.
 
-    python mechanical/check_ports.py
+    python mechanical/check_ports.py                      # X1
+    NETSCOPE_VARIANT=x2 python mechanical/check_ports.py  # X2
 
 Uses the same CadQuery shells as the STEP export and probes them with point-in-solid tests:
   * the centre of each labelled opening is empty, from the face inwards (the opening is real);
@@ -41,11 +42,13 @@ def main() -> int:
     voids = 0
     for sx in (-1, 1):
         x = sx * (E.W / 2 - 1.2)
-        for yi in range(-88, 89, 4):
-            for zi in range(-17, 18, 3):
+        y_max, z_max = int(E.H / 2 - 18), int(E.D / 2 - 3)      # 88 and 17 on the X1: the straight part of the wall
+        for yi in range(-y_max, y_max + 1, 4):
+            for zi in range(-z_max, z_max + 1, 3):
                 if not inside(x, float(yi), float(zi)):
                     voids += 1
-    rows.append(f"side walls: {voids} void probes (expect 0)")
+    n_probes = 2 * len(range(-y_max, y_max + 1, 4)) * len(range(-z_max, z_max + 1, 3))
+    rows.append(f"side walls: {voids} void probes of {n_probes} (expect 0)")
     if voids:
         fails.append(f"{voids} void probes on the side walls: there is an opening that is not labelled")
 

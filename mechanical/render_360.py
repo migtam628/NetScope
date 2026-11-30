@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""360 degree turntable and labelled port views of the assembled NetScope X1.
+"""360 degree turntable and labelled port views of the assembled NetScope X1 (or X2: NETSCOPE_VARIANT=x2).
 
     python mechanical/render_360.py                 # stills + video
     python mechanical/render_360.py --stills        # stills only
     python mechanical/render_360.py --video         # video only
     python mechanical/render_360.py --stills --only 40,42
+    NETSCOPE_VARIANT=x2 python mechanical/render_360.py     # the X2, into renders/x2/
 
 Off-screen VTK, same model as assembly.py (envelope geometry from the design CAD, boards not laid out): a
 review render, not a photograph.  The screen shows a capture of the real touch UI running on simulated data
@@ -30,8 +31,11 @@ import render_assembly as R  # noqa: E402
 
 E = A.E
 HERE = Path(__file__).resolve().parent
-SCREENS = HERE / "renders" / "screens"
+RENDERS = HERE / "renders" / ("" if E.NAME == "x1" else E.NAME)
+SCREENS = RENDERS / "screens"
 TOP_Y, BOT_Y = E.H / 2, -E.H / 2          # outer faces of the shells (the bumper stands 3 mm proud)
+OUT_X = E.W / 2 + 26                      # where front and back labels sit, beside the device (80 on the X1)
+SCALE = math.hypot(E.W, E.H) / math.hypot(108.0, 212.0)   # 1.0 on the X1: camera distance and label offsets grow with the device
 ORANGE = (0.93, 0.30, 0.08)
 INK = (0.05, 0.07, 0.10)
 NORMAL = {"top": (0, 1, 0), "bottom": (0, -1, 0), "front": (0, 0, 1), "back": (0, 0, -1)}
@@ -47,24 +51,42 @@ def ports() -> list[dict]:
         dict(key="B", text="Port B  RJ45 (uplink)", x=p("J11"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=2, dx=4),
         dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8),
         dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0),
+    ] if not E.HAS_VFL else [
+        dict(key="A", text="Port A  RJ45 (test port)", x=p("J10"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=0, dx=-4),
+        dict(key="SD", text="microSD slot (option)", x=p("J30"), z=E.SD_Z, w=E.SD_SLOT_W, h=E.SD_SLOT_H, face="top", row=1, lvl=1, dx=-2),
+        dict(key="B", text="Port B  RJ45 (uplink)", x=p("J11"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=2, dx=4),
+        dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8),
+        dict(key="VFL", text="VFL port (visible laser)", x=E.VFL_X, z=E.VFL_Z, w=E.VFL_D, h=E.VFL_D, face="top", row=0, lvl=4, dx=12, shape="round"),
+        dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0),
     ]
 
 
 def features() -> list[dict]:
-    """Front and back controls, for the labelled front and back views (world positions, head-on shots)."""
+    """Front and back controls, for the labelled front and back views (world positions, head-on shots).
+    `short` and `node` are for the 3D viewer (its label text and the part the label moves with)."""
     zf, zb = E.Z_FRONT, E.Z_BACK
     k = E.RIGHT_KEYS
-    return [
-        dict(text="Touch display, 5 in", at=(0, E.DISPLAY_Y + 55, zf), out=(-80, E.DISPLAY_Y + 55), face="front"),
-        dict(text="Status LEDs x4", at=(-12, E.LED_Y, zf), out=(-80, E.LED_Y), face="front"),
-        dict(text="D-pad and OK", at=(E.DPAD_C[0] - E.DPAD_PITCH, E.DPAD_C[1], zf), out=(-80, E.DPAD_C[1]), face="front"),
-        dict(text="Power key", at=(E.POWER_KEY[0], E.POWER_KEY[1], zf), out=(80, E.POWER_KEY[1] + 24), face="front"),
-        dict(text="Back  Home  Fn", at=(k[2][0], k[2][1], zf), out=(80, k[2][1] - 14), face="front"),
-        dict(text="Buzzer vent", at=(E.VENT_XY[0], E.VENT_XY[1], zf), out=(80, E.VENT_XY[1] + 4), face="front"),
-        dict(text="Battery door (3 x 21700)", at=(0, E.DOOR_Y, zb), out=(-80, E.DOOR_Y), face="back"),
-        dict(text="Case screws M2.5 x6", at=(E.BOSS_XY[3][0], E.BOSS_XY[3][1], zb), out=(80, E.BOSS_XY[3][1]), face="back"),
-        dict(text="Lanyard hole", at=(-E.W / 2 + 9.5, E.H / 2 - 9.5, zb), out=(-80, E.H / 2 - 9.5), face="back"),
+    fr, bk = ("front_shell", "front"), ("rear_shell", "back")
+    f = [
+        dict(text=f"Touch display, {E.DISPLAY_IN} in", short="Display", at=(0, E.DISPLAY_Y + 55, zf), out=(-OUT_X, E.DISPLAY_Y + 55), face="front"),
+        dict(text="Status LEDs x4", short="LEDs", at=(-12, E.LED_Y, zf), out=(-OUT_X, E.LED_Y), face="front"),
+        dict(text="D-pad and OK", short="D-pad", at=(E.DPAD_C[0] - E.DPAD_PITCH, E.DPAD_C[1], zf), out=(-OUT_X, E.DPAD_C[1]), face="front"),
+        dict(text="Power key", short="Power", at=(E.POWER_KEY[0], E.POWER_KEY[1], zf), out=(OUT_X, E.POWER_KEY[1] + 24), face="front"),
+        dict(text="Back  Home  Fn", short="Back / Home / Fn", at=(k[2][0], k[2][1], zf), out=(OUT_X, k[2][1] - (24 if E.HAS_VFL else 14)), face="front",
+             vdy=(24 if E.HAS_VFL else 0)),
+        dict(text="Buzzer vent", short="Buzzer", at=(E.VENT_XY[0], E.VENT_XY[1], zf), out=(OUT_X, E.VENT_XY[1] + 4), face="front"),
     ]
+    if E.HAS_VFL:
+        x, y = E.EXTRA_KEYS[0]
+        f.append(dict(text="VFL key", short="VFL key", at=(x, y, zf), out=(OUT_X, y - 3), face="front"))
+    f += [
+        dict(text=E.BATTERY_TEXT, short="Battery door", at=(0, E.DOOR_Y, zb), out=(-OUT_X, E.DOOR_Y), face="back", node="battery_door"),
+        dict(text="Case screws M2.5 x6", short="Case screws", at=(E.BOSS_XY[3][0], E.BOSS_XY[3][1], zb), out=(OUT_X, E.BOSS_XY[3][1]), face="back", node="case_screws"),
+        dict(text="Lanyard hole", short="Lanyard hole", at=(-E.W / 2 + 9.5, E.H / 2 - 9.5, zb), out=(-OUT_X, E.H / 2 - 9.5), face="back", node="rear_shell"),
+    ]
+    for d in f:
+        d.setdefault("node", "front_shell" if d["face"] == "front" else "rear_shell")
+    return f
 
 
 def cam_basis(d, up):
@@ -98,8 +120,11 @@ def text_actor(text, pos, size) -> vtk.vtkBillboardTextActor3D:
     return t
 
 
-def rect_loop(face, x, z, w, h, grow=0.6):
+def rect_loop(face, x, z, w, h, grow=0.6, shape="rect"):
     y = (TOP_Y + 0.08) if face == "top" else (BOT_Y - 0.08)
+    if shape == "round":
+        r = w / 2 + grow
+        return [(x + r * math.cos(a), y, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 41)]
     x0, x1, z0, z1 = x - w / 2 - grow, x + w / 2 + grow, z - h / 2 - grow, z + h / 2 + grow
     return [(x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), (x0, y, z0)]
 
@@ -111,7 +136,7 @@ class Labels:
     opening whatever the viewing angle (stills).  Otherwise a fixed world offset up from the face (video).
     """
 
-    def __init__(self, size: int, with_features: bool, cam=None, z_sign=1.0):
+    def __init__(self, size: int, with_features: bool, cam=None, z_sign=1.0, scale=1.0):
         self.size = size
         self.groups: dict[str, list[vtk.vtkProp]] = {}
         self.anchors: list[tuple[str, np.ndarray, float, float]] = []   # face, label centre (world), box size (px)
@@ -125,8 +150,8 @@ class Labels:
                 end = mouth + r * p["dx"] + u * dy
             else:                                               # world: outward and up (or down, seen from below)
                 out = np.array(NORMAL[p["face"]], float)
-                end = mouth + out * 14 + np.array([p["dx"] * 2.5, 0, z_sign * (26 + 14 * p["row"])])
-            self._add(p["face"], [rect_loop(p["face"], p["x"], p["z"], p["w"], p["h"])], mouth, end, p["text"])
+                end = mouth + out * 14 * scale + np.array([p["dx"] * 2.5 * scale, 0, z_sign * (26 + 14 * p["row"]) * scale])
+            self._add(p["face"], [rect_loop(p["face"], p["x"], p["z"], p["w"], p["h"], shape=p.get("shape", "rect"))], mouth, end, p["text"])
         if with_features:
             for f in features():
                 zo = f["at"][2] + (1.5 if f["face"] == "front" else -1.5)
@@ -283,8 +308,9 @@ def stills(scene: R.Scene, screen: Path, out_dir: Path, only: set[str] | None) -
     W, H = 1600, 1200
     v = View(scene, (W, H), screen)
     bw, bh = E.W / 2 + 3, E.H / 2 + 3
-    top_region = box(-bw, bw, 70, bh, -E.D / 2, E.D / 2)
-    bot_region = box(-bw, bw, -bh, -70, -E.D / 2, E.D / 2)
+    yc = E.H / 2 - 36                      # the end regions reach 36 mm in from each end (y = 70 on the X1)
+    top_region = box(-bw, bw, yc, bh, -E.D / 2, E.D / 2)
+    bot_region = box(-bw, bw, -bh, -yc, -E.D / 2, E.D / 2)
     whole = box(-bw, bw, -bh, bh, -E.D / 2 - 1, E.D / 2 + 1)
 
     def shot(num, name, focus, d, up, region, faces, features=False, size=17):
@@ -296,9 +322,10 @@ def stills(scene: R.Scene, screen: Path, out_dir: Path, only: set[str] | None) -
         v.fit(focus, d, up, region)
         v.save(p := out_dir / f"{num}_{name}.png"); made.append(p); print("wrote", p)
 
-    shot("40", "ports_top_end", (0, 100, 0), (0, 0.88, 0.48), (0, 1, 0), top_region, {"top"}, size=22)
-    shot("41", "ports_top_end_from_above", (0, 100, 0), (0, 1, 0.12), (0, 0, -1), top_region, {"top"}, size=22)
-    shot("42", "ports_bottom_end", (0, -100, 0), (0, -0.88, 0.48), (0, 1, 0), bot_region, {"bottom"}, size=22)
+    ye = E.H / 2 - 6
+    shot("40", "ports_top_end", (0, ye, 0), (0, 0.88, 0.48), (0, 1, 0), top_region, {"top"}, size=22)
+    shot("41", "ports_top_end_from_above", (0, ye, 0), (0, 1, 0.12), (0, 0, -1), top_region, {"top"}, size=22)
+    shot("42", "ports_bottom_end", (0, -ye, 0), (0, -0.88, 0.48), (0, 1, 0), bot_region, {"bottom"}, size=22)
     shot("43", "front_controls", (0, 0, 0), (0, 0, 1), (0, 1, 0), whole, {"front"}, features=True, size=21)
     shot("44", "back", (0, 0, 0), (0, 0, -1), (0, 1, 0), whole, {"back"}, features=True, size=21)
 
@@ -314,12 +341,16 @@ def sheet(out_dir: Path):
     b = Image.open(out_dir / "42_ports_bottom_end.png").convert("RGB").resize((1000, 750), Image.LANCZOS)
     big, small, bold = fonts()
     P = {p["key"]: p for p in ports()}
-    size = lambda p: f"{p['w']:.1f} x {p['h']:.1f} mm"
+    size = lambda p: f"dia {p['w']:.1f} mm" if p.get("shape") == "round" else f"{p['w']:.1f} x {p['h']:.1f} mm"
     rows = [
         ("Top end", "Port A", f"RJ45, the test port: cable test, PoE analysis", size(P["A"])),
         ("", "microSD", "card slot, an option: not populated on rev A (docs/14)", size(P["SD"])),
         ("", "Port B", "RJ45, uplink: inline monitoring, throughput", size(P["B"])),
         ("", "Port C", "SFP+ cage, 10 Gb fiber (controller choice still open)", size(P["C"])),
+    ]
+    if "VFL" in P:
+        rows.append(("", "VFL", "visible red laser for tracing fiber, 2.5 mm ferrule (proposed, not designed)", size(P["VFL"])))
+    rows += [
         ("Bottom end", "USB-C", "charging, data (5 V input, no USB PD)", size(P["USB"])),
         ("Sides, back", "none", "no ports; the back carries the battery door", ""),
     ]
@@ -327,7 +358,7 @@ def sheet(out_dir: Path):
     s = Image.new("RGB", (2000, H), (247, 248, 250))
     s.paste(a, (0, 90)); s.paste(b, (1000, 90))
     d = ImageDraw.Draw(s)
-    d.text((28, 24), "NetScope X1: every port and opening", font=big, fill=(20, 28, 38))
+    d.text((28, 24), f"{E.LABEL}: every port and opening", font=big, fill=(20, 28, 38))
     y = 90 + 750 + 50
     d.text((1560, y - 30), "opening in the model", font=small, fill=(90, 100, 112))
     for head, name, txt, sz in rows:
@@ -353,7 +384,7 @@ def video(scene: R.Scene, screen: Path, path: Path, fps=30, size=(1280, 960), se
            "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(path)]
     ff = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     big, small, bold = fonts()
-    up_labels, down_labels = Labels(15, False, z_sign=1.0), Labels(15, False, z_sign=-1.0)
+    up_labels, down_labels = Labels(15, False, z_sign=1.0, scale=SCALE), Labels(15, False, z_sign=-1.0, scale=SCALE)
     cur = None
     phi = -90.0                                                  # start looking at the USB-C end
     for i in range(n):
@@ -366,13 +397,13 @@ def video(scene: R.Scene, screen: Path, path: Path, fps=30, size=(1280, 960), se
         want = up_labels if elev_deg >= 0 else down_labels
         if want is not cur:
             v.use_labels(want); cur = want
-        v.place((0, 0, 0), d, 640, (0, 0, 1))
+        v.place((0, 0, 0), d, 640 * SCALE, (0, 0, 1))
         faces = set() if abs(elev_deg) < 12 else {f for f in ("top", "bottom") if float(np.dot(NORMAL[f], d)) > 0.50}
         v.labels.show(faces)
         v.set_ground((elev_deg - 3) / 8)
         img = Image.fromarray(v.rgb())
         dr = ImageDraw.Draw(img)
-        dr.text((22, 16), "NetScope X1", font=big, fill=(20, 28, 38))
+        dr.text((22, 16), E.LABEL, font=big, fill=(20, 28, 38))
         dr.text((22, size[1] - 34), "Design CAD envelope model, not a photograph. Screen: real UI on simulated data.", font=small, fill=(70, 82, 95))
         if frames_dir is not None and i % 30 == 0:
             img.save(frames_dir / f"f{i:04d}.png")
@@ -385,14 +416,14 @@ def main(argv=None) -> int:
     ap.add_argument("--stills", action="store_true"); ap.add_argument("--video", action="store_true")
     ap.add_argument("--only", default="", help="comma list of still numbers, e.g. 40,42")
     ap.add_argument("--screen", default=str(SCREENS / "home.png"), help="PNG for the display (the UI at 720 x 1280)")
-    ap.add_argument("--out", default=str(HERE / "renders"))
+    ap.add_argument("--out", default=str(RENDERS))
     ap.add_argument("--frames", default=None, help="also dump one frame per second here (for checking)")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     both = not (a.stills or a.video)
     screen = Path(a.screen)
     if not screen.exists():
-        raise SystemExit(f"{screen} not found: run python demo/capture_screens.py first")
+        raise SystemExit(f"{screen} not found: run python demo/capture_screens.py first (for the X2: --product X2 --out mechanical/renders/x2/screens)")
     scene = R.Scene(A.all_items())
     if a.stills or both:
         stills(scene, screen, out, {s for s in a.only.split(",") if s} or None)

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Build the single-file 3D viewer: mechanical/viewer/netscope-x1-viewer.html
+"""Build the single-file 3D viewer: mechanical/viewer/netscope-x1-viewer.html (X2: netscope-x2-viewer.html)
 
     python mechanical/viewer/build.py [--glb mechanical/out/netscope_x1_assembled.glb]
+    NETSCOPE_VARIANT=x2 python mechanical/viewer/build.py
 
 Needs node and npm (it installs three.js and esbuild into mechanical/viewer/node_modules, which is not
 committed) and the venv Python (CadQuery, for the CAD positions).  The HTML carries the GLB as base64 plus the
@@ -27,7 +28,8 @@ import render_360 as R3  # noqa: E402
 from PIL import Image  # noqa: E402
 
 E = A.E
-OUT = HERE / "netscope-x1-viewer.html"
+SUB = "" if E.NAME == "x1" else E.NAME
+OUT = HERE / f"netscope-{E.NAME}-viewer.html"
 
 PORT_TEXT = {
     "A": ("Port A", "Port A: RJ45 test port", "RJ45, top end",
@@ -46,12 +48,16 @@ PORT_TEXT = {
             "Charging input (5 V, up to about 3 A, no USB PD). The firmware design also shows exported reports as a read-only drive.",
             "design intent"),
 }
-FEAT_SHORT = {"Touch display, 5 in": "Display", "Status LEDs x4": "LEDs", "D-pad and OK": "D-pad", "Power key": "Power",
-              "Back  Home  Fn": "Back / Home / Fn", "Buzzer vent": "Buzzer", "Battery door (3 x 21700)": "Battery door",
-              "Case screws M2.5 x6": "Case screws", "Lanyard hole": "Lanyard hole"}
-FEAT_NODE = {"Battery door (3 x 21700)": "battery_door", "Case screws M2.5 x6": "case_screws", "Lanyard hole": "rear_shell"}
+PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", "visible laser, top end",
+                    "A visible red laser for tracing a fiber and showing a break, tight bend or bad connector as a glow. "
+                    "2.5 mm universal port (SC, ST, FC; an LC cord needs an adapter). Proposed, not designed: the laser module and its "
+                    "class, driver, arming and emission indicator are open, and laser safety classification and labelling still have to be done.",
+                    "proposed, not designed")
+VARIANT_NOTE = {"x1": "",
+                "x2": " The X2 is a concept derived from the X1: its battery, key switches and one resistor bank are placeholders, "
+                      "the VFL is proposed, and the screen shows the X1's UI (there is no VFL screen yet). See docs/16."}
 
-SCREENS = [
+SCREEN_LIST = [
     ("home", "Home", "Home screen. Simulated data."),
     ("auto_pass", "Auto Diagnose, pass", "Auto Diagnose on a healthy simulated network."),
     ("cable_open", "Cable test, open pair", "Cable test against a simulated cable with an open pair."),
@@ -71,17 +77,16 @@ def config() -> dict:
     for p in R3.ports():
         short, title, sub, detail, status = PORT_TEXT[p["key"]]
         ports.append(dict(key=p["key"], short=short, title=title, sub=sub, detail=detail, status=status, face=p["face"],
-                          x=p["x"], z=p["z"], w=p["w"], h=p["h"], row=p["row"], dx=p["dx"]))
+                          x=p["x"], z=p["z"], w=p["w"], h=p["h"], row=p["row"], dx=p["dx"], shape=p.get("shape", "rect")))
     feats = []
     for f in R3.features():
-        feats.append(dict(text=f["text"], short=FEAT_SHORT[f["text"]], at=list(f["at"]), face=f["face"],
-                          node=FEAT_NODE.get(f["text"], "front_shell" if f["face"] == "front" else "rear_shell")))
+        feats.append(dict(text=f["text"], short=f["short"], at=list(f["at"]), face=f["face"], node=f["node"], dy=f.get("vdy", 0)))
     disp = next(i for i in A.all_items() if i.name == "display_active_area").shape.BoundingBox()
     shots = []
-    for sid, label, note in SCREENS:
-        shots.append(dict(id=sid, label=label, note=note + " Not a measurement.", src=jpeg_b64(MECH / "renders" / "screens" / f"{sid}.png")))
+    for sid, label, note in SCREEN_LIST:
+        shots.append(dict(id=sid, label=label, note=note + " Not a measurement.", src=jpeg_b64(MECH / "renders" / SUB / "screens" / f"{sid}.png")))
     shots.append(dict(id="off", label="Off", note="", src=""))
-    return dict(ports=ports, features=feats, explode=A.EXPLODE, order=A.GROUP_ORDER, dims=dict(W=E.W, H=E.H, D=E.D),
+    return dict(name=E.NAME, label=E.LABEL, ports=ports, features=feats, explode=A.EXPLODE, order=A.GROUP_ORDER, dims=dict(W=E.W, H=E.H, D=E.D),
                 screen=dict(x0=disp.xmin, x1=disp.xmax, y0=disp.ymin, y1=disp.ymax, z=disp.zmax), screens=shots)
 
 
@@ -96,11 +101,13 @@ def bundle() -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--glb", default=str(MECH / "out" / "netscope_x1_assembled.glb"))
+    ap.add_argument("--glb", default=str(MECH / "out" / SUB / f"netscope_{E.NAME}_assembled.glb"))
     a = ap.parse_args(argv)
     glb = Path(a.glb).read_bytes()
     html = (HERE / "src" / "template.html").read_text(encoding="utf-8")
     html = (html.replace("{{CSS}}", (HERE / "src" / "viewer.css").read_text(encoding="utf-8"))
+                .replace("{{LABEL}}", E.LABEL)
+                .replace("{{VARIANT_NOTE}}", VARIANT_NOTE[E.NAME])
                 .replace("{{GLB_SHA}}", hashlib.sha256(glb).hexdigest())
                 .replace("{{CFG}}", json.dumps(config(), separators=(",", ":")).replace("</", "<\\/"))
                 .replace("{{GLB}}", base64.b64encode(glb).decode())
