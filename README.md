@@ -27,6 +27,8 @@ make -C coproc test                                  # coprocessor C core
 
 **X2 concept (8 inch display, thinner body, VFL port):** `demo/dist/netscope-x2-concept-demo.html` (open it: the device, a 3D tab, the top end, the proposed VFL), `mechanical/viewer/netscope-x2-viewer.html`, `mechanical/renders/x2/`. A mechanical concept on the X1's electronics; nothing built, the VFL not designed. See `docs/16-netscope-x2.md`.
 
+**X0 concept (no screen, used from a phone):** `mechanical/viewer/netscope-x0-viewer.html`, `mechanical/renders/x0/`, `mechanical/out/x0/`, `docs/19-netscope-x0.md`. The X1's electronics and every port in a 108 x 164 x 30 mm housing (58 % of the X1's envelope volume, the same width), with Test, VFL and Power keys, four LEDs and a label recess for pairing. `python tools/package_x0.py` zips it all. A mechanical concept: nothing built, no battery chosen, the VFL not designed, never used with a phone.
+
 **Phone app (concept):** `app/` and `docs/18-phone-app.md`; the Bluetooth link it uses is `docs/17-ble-protocol.md`. Run it against a simulated unit with `python -m netscope.ble.simserver` (after `node app/build.mjs`). Not run on a phone or over a radio.
 
 ![Ports](mechanical/renders/45_port_sheet.png)

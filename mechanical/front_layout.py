@@ -19,6 +19,8 @@ import enclosure as E  # noqa: E402
 
 
 def layout() -> dict:
+    if not E.HAS_DISPLAY:
+        return layout_x0()
     dx, dy = E.DPAD_C
     p = E.DPAD_PITCH
     keys = [
@@ -46,6 +48,25 @@ def layout() -> dict:
         vent=dict(x=r(E.VENT_XY[0]), y=r(E.VENT_XY[1]), size=8.0),
         wordmark=dict(y=r(E.LOWER_CY - 29.0)),
         vfl=dict(x=E.VFL_X, d=E.VFL_D) if E.HAS_VFL else None,
+    )
+
+
+def layout_x0() -> dict:
+    """The X0 has no display: the front is a label recess, two keys, the power key, four LEDs and a vent."""
+    r = lambda v: round(float(v), 3)
+    keys = [dict(id=i, x=r(x), y=r(y), d=E.KEY_D) for i, (x, y) in zip(("test", "vfl"), E.KEY_HOLES)]
+    return dict(
+        variant=E.NAME, label=E.LABEL,
+        housing=dict(w=E.W, h=E.H, d=E.D, corner_r=E.R_PLAN),
+        bumper=dict(t=E.BUMPER_T, band=E.BUMPER_Z, z0=E.BUMPER_Z0),
+        display=None,
+        label_recess=dict(x=r(E.LABEL_RECESS_XY[0]), y=r(E.LABEL_RECESS_XY[1]), size=list(E.LABEL_RECESS_SIZE)),
+        keys=keys,
+        leds=[dict(id=i, x=x, y=r(E.LED_Y), d=2.5) for i, x in zip(("pwr", "link", "poe", "res"), (-12, -4, 4, 12))],
+        power=dict(x=r(E.POWER_KEY[0]), y=r(E.POWER_KEY[1]), d=7.0),
+        vent=dict(x=r(E.VENT_XY[0]), y=r(E.VENT_XY[1]), size=8.0),
+        wordmark=dict(y=r(E.LOWER_CY - 29.0)),
+        vfl=dict(x=E.VFL_X, d=E.VFL_D, end="bottom" if E.VFL_SIGN < 0 else "top"),
     )
 
 

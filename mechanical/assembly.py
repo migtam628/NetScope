@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NetScope X1 / X2 full assembly, assembled and exploded (CadQuery).
+"""NetScope X1 / X2 / X0 full assembly, assembled and exploded (CadQuery).
 
     python mechanical/assembly.py            # models + report into mechanical/out/
     python mechanical/render_assembly.py     # images and animation into mechanical/renders/
@@ -199,13 +199,11 @@ def insert_items() -> list[Item]:
 
 
 def vfl_items() -> list[Item]:
-    """X2 only: ferrule adapter, laser module and the 2.5 mm ferrule seen in the opening (envelopes, no part chosen)."""
-    y_end, ax = E.H / 2 - 0.4, cq.Vector(0, 1, 0)
-    c = cq.Vector(E.VFL_X, 0, E.VFL_Z)
-    adapter = cq.Workplane("XY").add(cq.Solid.makeCylinder(E.VFL_TUBE_D / 2, 16.0, cq.Vector(c.x, y_end - 16.0, c.z), ax))
-    adapter = adapter.cut(cq.Solid.makeCylinder(2.9, 7.0, cq.Vector(c.x, y_end - 7.0, c.z), ax))     # the sleeve
-    laser = cq.Solid.makeCylinder(3.5, E.VFL_TUBE_L - 16.0, cq.Vector(c.x, y_end - E.VFL_TUBE_L, c.z), ax)
-    ferrule = cq.Solid.makeCylinder(1.25, 7.0, cq.Vector(c.x, y_end - 7.2, c.z), ax)                # 2.5 mm ferrule
+    """X2 and X0: ferrule adapter, laser module and the 2.5 mm ferrule seen in the opening (envelopes, no part chosen)."""
+    adapter = cq.Workplane("XY").add(E.vfl_seg(E.VFL_TUBE_D / 2, 0.0, 16.0))
+    adapter = adapter.cut(E.vfl_seg(2.9, 0.0, 7.0))                                                   # the sleeve
+    laser = E.vfl_seg(3.5, 16.0, E.VFL_TUBE_L)
+    ferrule = E.vfl_seg(1.25, 0.2, 7.2)                                                               # 2.5 mm ferrule
     return [Item("vfl_adapter", "vfl_module", adapter.val(), METAL),
             Item("vfl_laser_module", "vfl_module", laser, (0.30, 0.07, 0.07)),
             Item("vfl_ferrule", "vfl_module", ferrule, (0.92, 0.20, 0.16))]
@@ -216,7 +214,7 @@ def all_items() -> list[Item]:
              Item("shell_rear", "rear_shell", E.rear_shell().val(), (0.13, 0.16, 0.19)),
              Item("door", "battery_door", E.battery_door().val(), (0.22, 0.26, 0.31)),
              Item("bumper_band", "bumper", E.bumper().val(), (1.0, 0.80, 0.22))]
-    items += insert_items() + key_items() + display_items() + cell_items() + screw_items()
+    items += insert_items() + key_items() + (display_items() if E.HAS_DISPLAY else []) + cell_items() + screw_items()
     if E.HAS_VFL:
         items += vfl_items()
     items += board_items("main") + board_items("lower")
@@ -319,7 +317,7 @@ def main() -> int:
               f"- Assembled: {bb_a.xlen:.1f} x {bb_a.ylen:.1f} x {bb_a.zlen:.1f} mm (with bumper).",
               f"- Exploded (all groups at full distance): {bb_e.xlen:.1f} x {bb_e.ylen:.1f} x {bb_e.zlen:.1f} mm.", "",
               "| Group | Solids | Explosion (mm, +Z is the front) |", "|---|---:|---:|"]
-    report += [f"| {g} | {by_group.get(g, 0)} | {EXPLODE[g]:+.0f} |" for g in GROUP_ORDER]
+    report += [f"| {g} | {by_group.get(g, 0)} | {EXPLODE[g]:+.0f} |" for g in GROUP_ORDER if g in by_group]
     report += ["", "## Overlaps between groups (volume above 0.5 mm3)", ""] + rows
     report += ["", f"Overall result: **{'pass' if ok else 'FAIL'}**", ""]
     (OUT / "assembly_report.md").write_text("\n".join(report))

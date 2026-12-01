@@ -33,6 +33,8 @@ SUB = "" if E.NAME == "x1" else E.NAME
 
 def spec_line() -> str:
     """The size readout under the title: the camera auto-fits, so without it the X1 and X2 look alike."""
+    if not E.HAS_DISPLAY:
+        return f"{E.W:g} &times; {E.H:g} &times; {E.D:g} mm &middot; no screen: used from a phone"
     share = E.ACTIVE_W * E.ACTIVE_H / (E.W * E.H)
     return (f"{E.W:g} &times; {E.H:g} &times; {E.D:g} mm &middot; {E.DISPLAY_IN} in screen, "
             f"{E.ACTIVE_W:g} &times; {E.ACTIVE_H:g} mm, {share:.0%} of the front")
@@ -55,7 +57,7 @@ PORT_TEXT = {
             "Charging input (5 V, up to about 3 A, no USB PD). The firmware design also shows exported reports as a read-only drive.",
             "design intent"),
 }
-PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", "visible laser, top end",
+PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", f"visible laser, {'top' if E.VFL_SIGN > 0 else 'bottom'} end",
                     "A visible red laser for tracing a fiber and showing a break, tight bend or bad connector as a glow. "
                     "2.5 mm universal port (SC, ST, FC; an LC cord needs an adapter). Proposed, not designed: the laser module and its "
                     "class, driver, arming and emission indicator are open, and laser safety classification and labelling still have to be done.",
@@ -63,7 +65,10 @@ PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", "visible laser, top
 VARIANT_NOTE = {"x1": "",
                 "x2": " The X2 is a concept derived from the X1: its battery, key switches and one resistor bank are placeholders, "
                       "its 8 inch panel (a different maker from the X1's) is not checked against the electronics, the VFL is proposed, "
-                      "and the screen shows the X1's UI widened to 800 px (there is no VFL screen yet). See docs/16."}
+                      "and the screen shows the X1's UI widened to 800 px (there is no VFL screen yet). See docs/16.",
+                "x0": " The X0 is a concept derived from the X1 and X2 electronics, with no display: it is used from a phone over Bluetooth LE, "
+                      "which has not been tested on any phone. Its battery pack, key switches and one resistor bank are placeholders, "
+                      "the VFL is proposed (bottom end, beside USB-C), and the lower board is the X1's, with unfitted switch positions. See docs/19."}
 
 SCREEN_LIST = [
     ("home", "Home", "Home screen. Simulated data."),
@@ -89,13 +94,17 @@ def config() -> dict:
     feats = []
     for f in R3.features():
         feats.append(dict(text=f["text"], short=f["short"], at=list(f["at"]), face=f["face"], node=f["node"], dy=f.get("vdy", 0)))
-    disp = next(i for i in A.all_items() if i.name == "display_active_area").shape.BoundingBox()
     shots = []
-    for sid, label, note in SCREEN_LIST:
-        shots.append(dict(id=sid, label=label, note=note + " Not a measurement.", src=jpeg_b64(MECH / "renders" / SUB / "screens" / f"{sid}.png")))
-    shots.append(dict(id="off", label="Off", note="", src=""))
+    if E.HAS_DISPLAY:
+        disp = next(i for i in A.all_items() if i.name == "display_active_area").shape.BoundingBox()
+        for sid, label, note in SCREEN_LIST:
+            shots.append(dict(id=sid, label=label, note=note + " Not a measurement.", src=jpeg_b64(MECH / "renders" / SUB / "screens" / f"{sid}.png")))
+        shots.append(dict(id="off", label="Off", note="", src=""))
+        screen = dict(x0=disp.xmin, x1=disp.xmax, y0=disp.ymin, y1=disp.ymax, z=disp.zmax)
+    else:
+        screen = None
     return dict(name=E.NAME, label=E.LABEL, ports=ports, features=feats, explode=A.EXPLODE, order=A.GROUP_ORDER, dims=dict(W=E.W, H=E.H, D=E.D),
-                screen=dict(x0=disp.xmin, x1=disp.xmax, y0=disp.ymin, y1=disp.ymax, z=disp.zmax), screens=shots)
+                screen=screen, screens=shots)
 
 
 def bundle() -> str:
@@ -116,6 +125,7 @@ def main(argv=None) -> int:
     html = (html.replace("{{CSS}}", (HERE / "src" / "viewer.css").read_text(encoding="utf-8"))
                 .replace("{{LABEL}}", E.LABEL)
                 .replace("{{SPEC}}", spec_line())
+                .replace("{{SCREEN_NOTE}}", " The screen is the real touch UI running on simulated data." if E.HAS_DISPLAY else "")
                 .replace("{{VARIANT_NOTE}}", VARIANT_NOTE[E.NAME])
                 .replace("{{GLB_SHA}}", hashlib.sha256(glb).hexdigest())
                 .replace("{{CFG}}", json.dumps(config(), separators=(",", ":")).replace("</", "<\\/"))

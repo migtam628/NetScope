@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""360 degree turntable and labelled port views of the assembled NetScope X1 (or X2: NETSCOPE_VARIANT=x2).
+"""360 degree turntable and labelled port views of the assembled NetScope X1 (or X2 / X0: NETSCOPE_VARIANT=x2 or x0).
 
     python mechanical/render_360.py                 # stills + video
     python mechanical/render_360.py --stills        # stills only
     python mechanical/render_360.py --video         # video only
     python mechanical/render_360.py --stills --only 40,42
     NETSCOPE_VARIANT=x2 python mechanical/render_360.py     # the X2, into renders/x2/
+    NETSCOPE_VARIANT=x0 python mechanical/render_360.py     # the X0 (no display, so no screen picture), into renders/x0/
 
 Off-screen VTK, same model as assembly.py (envelope geometry from the design CAD, boards not laid out): a
 review render, not a photograph.  The screen shows a capture of the real touch UI running on simulated data
@@ -45,26 +46,40 @@ NORMAL = {"top": (0, 1, 0), "bottom": (0, -1, 0), "front": (0, 0, 1), "back": (0
 def ports() -> list[dict]:
     """Every opening a cable or card goes into, from the model's own numbers.  `row` staggers neighbours in the stills, `lvl` in the video."""
     p = lambda ref: E.part_x(ref)[0]
-    return [
+    top = [
         dict(key="A", text="Port A  RJ45 (test port)", x=p("J10"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=0, dx=-4),
         dict(key="SD", text="microSD slot (option)", x=p("J30"), z=E.SD_Z, w=E.SD_SLOT_W, h=E.SD_SLOT_H, face="top", row=1, lvl=1, dx=-2),
         dict(key="B", text="Port B  RJ45 (uplink)", x=p("J11"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=2, dx=4),
         dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8),
-        dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0),
-    ] if not E.HAS_VFL else [
-        dict(key="A", text="Port A  RJ45 (test port)", x=p("J10"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=0, dx=-4),
-        dict(key="SD", text="microSD slot (option)", x=p("J30"), z=E.SD_Z, w=E.SD_SLOT_W, h=E.SD_SLOT_H, face="top", row=1, lvl=1, dx=-2),
-        dict(key="B", text="Port B  RJ45 (uplink)", x=p("J11"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=2, dx=4),
-        dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8),
-        dict(key="VFL", text="VFL port (visible laser)", x=E.VFL_X, z=E.VFL_Z, w=E.VFL_D, h=E.VFL_D, face="top", row=0, lvl=4, dx=12, shape="round"),
-        dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0),
     ]
+    usb = dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0)
+    if not E.HAS_VFL:
+        return top + [usb]
+    if E.VFL_SIGN > 0:                                # X2: the VFL is the fifth opening on the top end
+        return top + [dict(key="VFL", text="VFL port (visible laser)", x=E.VFL_X, z=E.VFL_Z, w=E.VFL_D, h=E.VFL_D, face="top", row=0, lvl=4, dx=12, shape="round"), usb]
+    return top + [usb, dict(key="VFL", text="VFL port (visible laser)", x=E.VFL_X, z=E.VFL_Z, w=E.VFL_D, h=E.VFL_D, face="bottom", row=1, lvl=1, dx=8, shape="round")]
 
 
 def features() -> list[dict]:
     """Front and back controls, for the labelled front and back views (world positions, head-on shots).
     `short` and `node` are for the 3D viewer (its label text and the part the label moves with)."""
     zf, zb = E.Z_FRONT, E.Z_BACK
+    if not E.HAS_DISPLAY:                             # X0: nothing on the front but a label, two keys, power, four LEDs and a vent
+        (tx, ty), (vx, vy) = E.KEY_HOLES
+        f = [
+            dict(text="Label: name, serial, pairing QR", short="Label", at=(E.LABEL_RECESS_XY[0], E.LABEL_RECESS_XY[1], zf), out=(-OUT_X, E.LABEL_RECESS_XY[1]), face="front"),
+            dict(text="Status LEDs x4", short="LEDs", at=(-12, E.LED_Y, zf), out=(-OUT_X, E.LED_Y), face="front"),
+            dict(text="Test key", short="Test key", at=(tx, ty, zf), out=(-OUT_X, ty), face="front"),
+            dict(text="Power key", short="Power", at=(E.POWER_KEY[0], E.POWER_KEY[1], zf), out=(OUT_X, E.POWER_KEY[1] + 14), face="front"),
+            dict(text="Buzzer vent", short="Buzzer", at=(E.VENT_XY[0], E.VENT_XY[1], zf), out=(OUT_X, E.VENT_XY[1] + 10), face="front"),
+            dict(text="VFL key", short="VFL key", at=(vx, vy, zf), out=(OUT_X, vy - 8), face="front"),
+            dict(text=E.BATTERY_TEXT, short="Battery door", at=(E.DOOR_X, E.DOOR_Y, zb), out=(-OUT_X, E.DOOR_Y), face="back", node="battery_door"),
+            dict(text="Case screws M2.5 x6", short="Case screws", at=(E.BOSS_XY[3][0], E.BOSS_XY[3][1], zb), out=(OUT_X, E.BOSS_XY[3][1]), face="back", node="case_screws"),
+            dict(text="Lanyard hole", short="Lanyard hole", at=(-E.W / 2 + 9.5, E.H / 2 - 9.5, zb), out=(-OUT_X, E.H / 2 - 9.5), face="back", node="rear_shell"),
+        ]
+        for d in f:
+            d.setdefault("node", "front_shell" if d["face"] == "front" else "rear_shell")
+        return f
     k = E.RIGHT_KEYS
     fr, bk = ("front_shell", "front"), ("rear_shell", "back")
     f = [
@@ -348,12 +363,13 @@ def sheet(out_dir: Path):
         ("", "Port B", "RJ45, uplink: inline monitoring, throughput", size(P["B"])),
         ("", "Port C", "SFP+ cage, 10 Gb fiber (controller choice still open)", size(P["C"])),
     ]
-    if "VFL" in P:
-        rows.append(("", "VFL", "visible red laser for tracing fiber, 2.5 mm ferrule (proposed, not designed)", size(P["VFL"])))
-    rows += [
-        ("Bottom end", "USB-C", "charging, data (5 V input, no USB PD)", size(P["USB"])),
-        ("Sides, back", "none", "no ports; the back carries the battery door", ""),
-    ]
+    vfl = ("", "VFL", "visible red laser for tracing fiber, 2.5 mm ferrule (proposed, not designed)", size(P["VFL"])) if "VFL" in P else None
+    if vfl and P["VFL"]["face"] == "top":
+        rows.append(vfl)
+    rows.append(("Bottom end", "USB-C", "charging, data (5 V input, no USB PD)", size(P["USB"])))
+    if vfl and P["VFL"]["face"] == "bottom":
+        rows.append(vfl)
+    rows.append(("Sides, back", "none", "no ports; the back carries the battery door", ""))
     H = 90 + 750 + 50 + 38 * len(rows) + 90
     s = Image.new("RGB", (2000, H), (247, 248, 250))
     s.paste(a, (0, 90)); s.paste(b, (1000, 90))
@@ -404,7 +420,8 @@ def video(scene: R.Scene, screen: Path, path: Path, fps=30, size=(1280, 960), se
         img = Image.fromarray(v.rgb())
         dr = ImageDraw.Draw(img)
         dr.text((22, 16), E.LABEL, font=big, fill=(20, 28, 38))
-        dr.text((22, size[1] - 34), "Design CAD envelope model, not a photograph. Screen: real UI on simulated data.", font=small, fill=(70, 82, 95))
+        dr.text((22, size[1] - 34), ("Design CAD envelope model, not a photograph. Screen: real UI on simulated data." if E.HAS_DISPLAY
+                                        else "Design CAD envelope model, not a photograph. Nothing built."), font=small, fill=(70, 82, 95))
         if frames_dir is not None and i % 30 == 0:
             img.save(frames_dir / f"f{i:04d}.png")
         ff.stdin.write(np.asarray(img).tobytes())
@@ -415,14 +432,14 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--stills", action="store_true"); ap.add_argument("--video", action="store_true")
     ap.add_argument("--only", default="", help="comma list of still numbers, e.g. 40,42")
-    ap.add_argument("--screen", default=str(SCREENS / "home.png"), help="PNG for the display (the UI at 720 x 1280)")
+    ap.add_argument("--screen", default=str(SCREENS / "home.png"), help="PNG for the display (the UI at 720 x 1280); not used by the X0, which has none")
     ap.add_argument("--out", default=str(RENDERS))
     ap.add_argument("--frames", default=None, help="also dump one frame per second here (for checking)")
     a = ap.parse_args(argv)
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
     both = not (a.stills or a.video)
-    screen = Path(a.screen)
-    if not screen.exists():
+    screen = Path(a.screen) if E.HAS_DISPLAY else None
+    if screen is not None and not screen.exists():
         raise SystemExit(f"{screen} not found: run python demo/capture_screens.py first (for the X2: --product X2 --out mechanical/renders/x2/screens)")
     scene = R.Scene(A.all_items())
     if a.stills or both:

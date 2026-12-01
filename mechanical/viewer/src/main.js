@@ -80,10 +80,12 @@ function build(gltf) {
   });
 
   // the touch UI on the display
-  const s = CFG.screen;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(s.x1 - s.x0, s.y1 - s.y0), screenMat);
-  screen.position.set((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, s.z + 0.03);
-  nodes.display.add(screen);
+  const s = CFG.screen;                                   // null on the X0, which has no display
+  if (s) {
+    const screen = new THREE.Mesh(new THREE.PlaneGeometry(s.x1 - s.x0, s.y1 - s.y0), screenMat);
+    screen.position.set((s.x0 + s.x1) / 2, (s.y0 + s.y1) / 2, s.z + 0.03);
+    nodes.display.add(screen);
+  }
 
   // soft contact shadow, so the device does not float
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -220,7 +222,7 @@ for (const p of CFG.ports) {
   li.appendChild(b); $('#portlist').appendChild(li);
 }
 for (const s of CFG.screens) { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; $('#screens').appendChild(o); }
-$('#screens').value = CFG.screens[0].id;
+if (CFG.screens.length) $('#screens').value = CFG.screens[0].id; else $('#screenbox').hidden = true;
 for (const b of document.querySelectorAll('#views button')) b.addEventListener('click', () => { const v = VIEWS[b.dataset.view]; flyTo(v.t, v.p); });
 $('#spin').addEventListener('change', (e) => { controls.autoRotate = e.target.checked; });
 $('#screens').addEventListener('change', (e) => setScreen(e.target.value));

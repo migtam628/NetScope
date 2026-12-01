@@ -1,4 +1,4 @@
-"""Product variants of the housing model: the X1 (rev A concept) and the X2 (8 inch display, thinner body, VFL).
+"""Product variants of the housing model: the X1 (rev A concept), the X2 (8 inch display, thinner body, VFL) and the X0 (no display).
 
     NETSCOPE_VARIANT=x2 python mechanical/enclosure.py     # default is x1
 
@@ -64,7 +64,46 @@ X2_OPEN = [
     "and the touch UI has only been reflowed in screenshots. The four 4.2 mm rear posts are not modelled.",
 ]
 
-SPECS = {"x1": X1, "x2": X2}
+# ---- X0: no display, driven from a phone over Bluetooth LE ---------------------------------------------------
+# The same two boards as the X1 and X2, end to end with a 6 mm gap, in a housing with nothing in front of them but
+# keys, four LEDs and a label.  What it saves is the display module, the 54 mm between the boards that held the
+# display and the cells, and 10 mm of depth.  It does NOT save width: the 88 mm boards and the six case screws
+# beside them still need 108 mm.
+#   H 164 = 9 (top wall and the jacks' overhang) + 88 (main board) + 6 (gap) + 56 (keypad / USB-C board) + 5.
+#   D 30: front wall 2.5 + 8.0 over the boards (key switches 7.5 mm tall) + board 1.6 + jack stack + rear wall.
+# Keys kept: Test (the X1's D-pad centre position), VFL (the X1's Home position) and Power; the other six switch
+# positions on the lower board are not fitted.  J1 and J2 (display connectors) are not fitted on the main board.
+# The VFL moves to the bottom end beside the USB-C port: the top end's flat part is full from the first jack to the
+# SFP+ cage and the corner radius takes the rest.  Its tube (30 mm) runs under the lower board next to the pack.
+# The flat pack is 2 cells of 28 x 46 x 9.5 mm, the most that fits behind the lower board between its standoffs
+# and the VFL tube.  An envelope only: no cell chosen, no capacity or runtime calculated.
+X0 = dict(
+    name="x0", label="NetScope X0",
+    W=108.0, H=164.0, D=30.0, Z_SPLIT=3.4,
+    display_in=0, active=(0.0, 0.0), module=(0.0, 0.0, 0.0), front_gap=8.0,
+    battery="pouch", battery_text="Battery door (2 pouch cells)",
+    pack=dict(n=2, w=28.0, l=46.0, t=9.5, gap=2.0, cx=-7.0),
+    door=(60.0, 50.0, -44.5), door_x=-7.0, rib_dx=7.0, rib_xs=[32.0],
+    bumper=(22.0, -2.5),
+    sw_h=7.5, case_screw_l=16.0,
+    part_height={"R20": 13.0, "SW1": 7.5},
+    extra_parts=[], vfl=True, vfl_end="bottom", vfl_x=30.0,
+    keys=[("test", -22.0, -3.0), ("vfl", 24.0, -4.0)],      # lower-board coordinates; Power is the existing recessed key
+    unfit={"main": ["J1", "J2"]},
+)
+
+X0_OPEN = [
+    "Battery: a flat pack of two cells (28 x 46 x 9.5 mm each) is modelled as an envelope. No cell chosen; capacity and runtime not calculated (docs/06 describes the X1).",
+    "Lower board: the X1's 88 x 56 mm board is used unchanged, with six of its nine key switches and the display connectors J1 and J2 on the main board not fitted. "
+    "About 20 mm of its length would not be needed; shortening it is not done and the electronics are not redesigned.",
+    "Key switches: 7.5 mm assumed, as for the X2. The key stack decides the 8 mm gap over the boards and so the 30 mm depth; boards at different heights could take it to about 26 mm.",
+    "R20, the PoE load resistor bank: 13 mm envelope assumed, as for the X2. Not designed.",
+    "VFL: bottom end, beside the USB-C port. A visible-laser output: module, class, driver, arming and emission indicator are not designed; laser safety classification and labelling still have to be done.",
+    "Four LEDs and a buzzer are the only local indication. What each LED means is not defined; the phone app is the display.",
+    "Flat-flex between the two boards (the 22.5 mm sideways jog) is not modelled and not designed, as on the X1.",
+]
+
+SPECS = {"x1": X1, "x2": X2, "x0": X0}
 if NAME not in SPECS:
     raise SystemExit(f"NETSCOPE_VARIANT must be one of {sorted(SPECS)}, not {NAME!r}")
 SPEC = SPECS[NAME]

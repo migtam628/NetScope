@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""NetScope X1 / X2 enclosure - parametric CadQuery source (rev A concept).
+"""NetScope X1 / X2 / X0 enclosure - parametric CadQuery source (rev A concept).
 
     python mechanical/enclosure.py                       # X1: writes mechanical/out/
     NETSCOPE_VARIANT=x2 python mechanical/enclosure.py   # X2: writes mechanical/out/x2/
+    NETSCOPE_VARIANT=x0 python mechanical/enclosure.py   # X0 (no display): writes mechanical/out/x0/
 
-The numbers that differ between the two products are in variant.py; this file reads them.
+The numbers that differ between the products are in variant.py; this file reads them.
 
 Outputs STEP / STL / 3MF per printable part, an assembly STEP with reference
 volumes for the internal modules, SVG drawings and a check report.
@@ -43,6 +44,8 @@ DISPLAY_IN = S["display_in"]
 ACTIVE_W, ACTIVE_H = S["active"]    # from the maker's product page / brief
 MODULE_W, MODULE_H, MODULE_T = S["module"]   # X1: TBC against the drawing; X2: from the drawing, see variant.py
 DISPLAY_Y = H / 2 - 4.25 - MODULE_H / 2      # display module 4.25 mm below the top end (30.0 on the X1)
+HAS_DISPLAY = S["display_in"] > 0            # the X0 has none: a label recess takes the place of the window
+FRONT_GAP = S.get("front_gap", 2.0)           # space between the display (or the front wall) and the boards
 MAIN_CY, LOWER_CY = H / 2 - 53.0, -H / 2 + 33.0   # board centres: main board under the top end, keypad board above the bottom end
 WINDOW_MARGIN = 1.0
 BEZEL_W, BEZEL_H_PROUD = 5.0, 1.5   # raised lip that takes the hit instead of the glass
@@ -52,6 +55,12 @@ KEY_D = 11.0                        # hole diameter: gloved-finger target
 DPAD_C, DPAD_PITCH = (-22.0, LOWER_CY - 3.0), 13.5
 RIGHT_KEYS = [(24.0, LOWER_CY + 11.0), (24.0, LOWER_CY - 4.0), (24.0, LOWER_CY - 19.0)]   # Back, Home, Fn
 EXTRA_KEYS = [(x, LOWER_CY + y) for _, (_, _, x, y, *_r) in S["extra_parts"]]            # X2: the VFL key
+if S.get("keys"):                                                                          # X0: the few keys it keeps
+    KEY_HOLES = [(x, LOWER_CY + y) for _, x, y in S["keys"]]
+else:
+    KEY_HOLES = [(DPAD_C[0], DPAD_C[1]),
+                 (DPAD_C[0] + DPAD_PITCH, DPAD_C[1]), (DPAD_C[0] - DPAD_PITCH, DPAD_C[1]),
+                 (DPAD_C[0], DPAD_C[1] + DPAD_PITCH), (DPAD_C[0], DPAD_C[1] - DPAD_PITCH)] + RIGHT_KEYS + EXTRA_KEYS
 SW_H = S["sw_h"]                    # key switch body height
 CASE_SCREW_L = S["case_screw_l"]
 
@@ -64,6 +73,7 @@ USBC_W, USBC_H = 9.6, 3.9
 CELL_D, CELL_L = 21.6, 71.0
 PACK = S.get("pack")
 (DOOR_W, DOOR_H, DOOR_Y), DOOR_GAP = S["door"], 0.3
+DOOR_X = S.get("door_x", 0.0)                 # the X0's door is off centre: the VFL tube takes the other side
 BATTERY_TEXT = S["battery_text"]
 RIB_DX = S["rib_dx"]
 
@@ -71,13 +81,15 @@ PCB_T = 1.6                          # board outlines and parts come from hardwa
 LED_Y = LOWER_CY + 25.0             # status LEDs sit between the display and the keys
 VENT_XY = (37.5, LOWER_CY - 4.0)    # buzzer is on the front of the lower board
 POST_R = 3.0
+LABEL_RECESS_SIZE, LABEL_RECESS_DEPTH = (46.0, 40.0), 0.4   # X0: where the display would be
+LABEL_RECESS_XY = (0.0, MAIN_CY + 14.0)
 POWER_KEY = (38.0, LOWER_CY + 18.0)  # recessed opening, smaller than the other keys
 SD_SLOT_W, SD_SLOT_H = 14.0, 2.6    # microSD slot in the top end wall
-SD_Z = Z_FRONT - WALL - MODULE_T - 2.0 - 1.6 - 1.0   # card plane: 1 mm behind the board
+SD_Z = Z_FRONT - WALL - MODULE_T - FRONT_GAP - 1.6 - 1.0   # card plane: 1 mm behind the board
 
 # ---- depth stack, front to back (everything hangs off these) -------------------
 Z_DISPLAY = Z_FRONT - WALL - MODULE_T / 2
-Z_PCB = Z_DISPLAY - MODULE_T / 2 - 2.0 - PCB_T / 2
+Z_PCB = Z_DISPLAY - MODULE_T / 2 - FRONT_GAP - PCB_T / 2
 Z_PCB_BOTTOM = Z_PCB - PCB_T / 2
 RJ45_BODY_H = 13.5
 RJ45_Z = Z_PCB_BOTTOM - RJ45_BODY_H / 2     # jacks sit on the back of the PCB
@@ -90,7 +102,8 @@ BUMPER_Z, BUMPER_Z0 = S["bumper"]                          # band height, centre
 
 # ---- X2: visible fault locator (VFL) output on the top end, beside the SFP+ port -------------------------------
 HAS_VFL = bool(S["vfl"])
-VFL_X, VFL_D = 49.0, 9.8            # opening for a 2.5 mm universal ferrule adapter (SC / ST / FC)
+VFL_X, VFL_D = S.get("vfl_x", 49.0), 9.8   # opening for a 2.5 mm universal ferrule adapter (SC / ST / FC)
+VFL_SIGN = 1 if S.get("vfl_end", "top") == "top" else -1   # +1: top end (X2), -1: bottom end, beside USB-C (X0)
 VFL_Z = Z_PCB_BOTTOM - 5.0
 VFL_TUBE_D, VFL_TUBE_L = 9.0, 30.0  # adapter and laser module behind the opening: envelope only
 
@@ -105,6 +118,12 @@ def _apply_variant(fp: dict) -> None:
                 item[6] = S["part_height"][item[0]]
     for board, item in S["extra_parts"]:
         fp["boards"][board]["place"].append(list(item))
+    for board, refs in S.get("unfit", {}).items():          # X0: the display connectors are not fitted
+        fp["boards"][board]["place"] = [i for i in fp["boards"][board]["place"] if i[0] not in refs]
+    if S.get("keys"):                                       # X0: only the keys it keeps, and Power
+        keep = {(x, y) for _, x, y in S["keys"]} | {(38.0, 18.0)}
+        fp["boards"]["lower"]["place"] = [i for i in fp["boards"]["lower"]["place"]
+                                          if i[0] != "SW1" or (i[2], i[3]) in keep]
 
 
 _apply_variant(FLOORPLAN)
@@ -129,18 +148,20 @@ def hollow() -> cq.Workplane:
 
 def front_shell() -> cq.Workplane:
     f = hollow().intersect(_block(Z_SPLIT, Z_FRONT + 5))
-    win_w, win_h = ACTIVE_W + 2 * WINDOW_MARGIN, ACTIVE_H + 2 * WINDOW_MARGIN
-    bezel = (cq.Workplane("XY").workplane(offset=Z_FRONT - 0.2)
-             .center(0, DISPLAY_Y).rect(win_w + 2 * BEZEL_W, win_h + 2 * BEZEL_W)
-             .extrude(BEZEL_H_PROUD + 0.2).edges("|Z").fillet(3.0))
-    f = f.union(bezel)
-    window = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1)
-              .center(0, DISPLAY_Y).rect(win_w, win_h).extrude(WALL + BEZEL_H_PROUD + 2))
-    f = f.cut(window)
-    keys = [(DPAD_C[0], DPAD_C[1]),
-            (DPAD_C[0] + DPAD_PITCH, DPAD_C[1]), (DPAD_C[0] - DPAD_PITCH, DPAD_C[1]),
-            (DPAD_C[0], DPAD_C[1] + DPAD_PITCH), (DPAD_C[0], DPAD_C[1] - DPAD_PITCH)] + RIGHT_KEYS + EXTRA_KEYS
-    holes = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).pushPoints(keys)
+    if HAS_DISPLAY:
+        win_w, win_h = ACTIVE_W + 2 * WINDOW_MARGIN, ACTIVE_H + 2 * WINDOW_MARGIN
+        bezel = (cq.Workplane("XY").workplane(offset=Z_FRONT - 0.2)
+                 .center(0, DISPLAY_Y).rect(win_w + 2 * BEZEL_W, win_h + 2 * BEZEL_W)
+                 .extrude(BEZEL_H_PROUD + 0.2).edges("|Z").fillet(3.0))
+        f = f.union(bezel)
+        window = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1)
+                  .center(0, DISPLAY_Y).rect(win_w, win_h).extrude(WALL + BEZEL_H_PROUD + 2))
+        f = f.cut(window)
+    else:                                                  # a shallow recess for the unit's label (name, serial, pairing QR)
+        f = f.cut(cq.Workplane("XY").workplane(offset=Z_FRONT - LABEL_RECESS_DEPTH)
+                  .center(*LABEL_RECESS_XY).rect(*LABEL_RECESS_SIZE).extrude(LABEL_RECESS_DEPTH + 1)
+                  .edges("|Z").fillet(2.0))
+    holes = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).pushPoints(KEY_HOLES)
              .circle(KEY_D / 2).extrude(WALL + 2))
     f = f.cut(holes)
     f = f.cut(cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).center(*POWER_KEY)
@@ -186,7 +207,7 @@ def rear_shell() -> cq.Workplane:
         r = r.cut(cq.Workplane("XY").box(SFP_W, 12, SFP_H)
                   .translate((x, H / 2 - 3, Z_PCB_BOTTOM - 9.8 / 2)))
     if HAS_VFL:                                   # VFL output: round opening for a 2.5 mm ferrule adapter
-        r = r.cut(cq.Solid.makeCylinder(VFL_D / 2, 12, cq.Vector(VFL_X, H / 2 - 9, VFL_Z), cq.Vector(0, 1, 0)))
+        r = r.cut(cq.Solid.makeCylinder(VFL_D / 2, 12, cq.Vector(VFL_X, VFL_SIGN * (H / 2 - 9), VFL_Z), cq.Vector(0, VFL_SIGN, 0)))
     usb = cq.Workplane("XZ").center(0, USBC_Z).rect(USBC_W, USBC_H).extrude(12) \
         .edges("|Y").fillet(1.6).translate((0, -H / 2 + 12 - 3, 0))
     r = r.cut(usb)
@@ -195,12 +216,11 @@ def rear_shell() -> cq.Workplane:
         r = r.cut(cq.Workplane("XY").box(SD_SLOT_W, 8.0, SD_SLOT_H).translate((x, H / 2 - 2.0, SD_Z)))
     # battery door opening
     r = r.cut(cq.Workplane("XY").box(DOOR_W, DOOR_H, WALL + 2)
-              .translate((0, DOOR_Y, Z_BACK + WALL / 2)).edges("|Z").fillet(4.0))
-    # anti-slip grip ribs either side of the door
-    for side in (-1, 1):
+              .translate((DOOR_X, DOOR_Y, Z_BACK + WALL / 2)).edges("|Z").fillet(4.0))
+    # anti-slip grip ribs either side of the door (the X0 has one column, beside the VFL tube)
+    for rx in S.get("rib_xs", [side * (DOOR_W / 2 + RIB_DX) for side in (-1, 1)]):
         for i in range(9):
-            rib = cq.Workplane("XY").box(9.0, 2.0, 1.0).translate(
-                (side * (DOOR_W / 2 + RIB_DX), DOOR_Y - 32 + i * 8.0, Z_BACK - 0.3))
+            rib = cq.Workplane("XY").box(9.0, 2.0, 1.0).translate((rx, DOOR_Y - 32 + i * 8.0, Z_BACK - 0.3))
             r = r.union(rib)
     # lanyard point: a solid lug inside the top-left corner, pierced front to back (the top screw bosses sit at y = 88
     # so the lug does not fill the screw hole: assembly.py found that with the real screws)
@@ -224,7 +244,7 @@ def battery_door() -> cq.Workplane:
         .edges("|Z").fillet(4.0 - DOOR_GAP)
     d = d.faces("<Z").workplane().pushPoints([(0, DOOR_H / 2 - 6), (0, -DOOR_H / 2 + 6)]) \
         .cboreHole(2.8, 5.0, 1.2)
-    return d.translate((0, DOOR_Y, Z_BACK + WALL / 2))
+    return d.translate((DOOR_X, DOOR_Y, Z_BACK + WALL / 2))
 
 
 def bumper() -> cq.Workplane:
@@ -236,12 +256,15 @@ def bumper() -> cq.Workplane:
     # behind the ports (checked: the bumper has to stay one body).
     xs = part_x("J10") + part_x("J11") + part_x("J32") + part_x("J30")
     x0, x1 = min(xs) - RJ45_W / 2 - 3, max(xs) + RJ45_W / 2 + 3
-    if HAS_VFL:
+    if HAS_VFL and VFL_SIGN > 0:
         x1 = max(x1, VFL_X + VFL_D / 2 + 3)
     b = b.cut(cq.Workplane("XY").box(x1 - x0, 12, RJ45_H + 3)
               .translate(((x0 + x1) / 2, H / 2 + BUMPER_T / 2, RJ45_Z)))
     b = b.cut(cq.Workplane("XY").box(USBC_W + 10, 12, USBC_H + 6)
               .translate((0, -H / 2 - BUMPER_T / 2, USBC_Z)))
+    if HAS_VFL and VFL_SIGN < 0:                  # X0: its own window on the bottom end, with a strap between it and USB-C
+        b = b.cut(cq.Workplane("XY").box(VFL_D + 6, 12, VFL_D + 4)
+                  .translate((VFL_X, -H / 2 - BUMPER_T / 2, VFL_Z)))
     return b
 
 
@@ -286,14 +309,18 @@ def pack_cells() -> list[tuple[float, float, float, float, float, float]]:
     """X2 pouch cells as (centre x, y, z, width, length, thickness): side by side, flat against the rear wall."""
     z = Z_BACK + WALL + 0.6 + PACK["t"] / 2
     n, w = PACK["n"], PACK["w"]
-    return [((i - (n - 1) / 2) * (w + PACK["gap"]), DOOR_Y, z, w, PACK["l"], PACK["t"]) for i in range(n)]
+    return [((i - (n - 1) / 2) * (w + PACK["gap"]) + PACK.get("cx", 0.0), DOOR_Y, z, w, PACK["l"], PACK["t"]) for i in range(n)]
+
+
+def vfl_seg(r: float, a: float, b: float) -> cq.Solid:
+    """A cylinder on the VFL axis from a to b mm in from the end face (which is 0.4 mm inside the outer wall)."""
+    y_end = VFL_SIGN * (H / 2 - 0.4)
+    return cq.Solid.makeCylinder(r, b - a, cq.Vector(VFL_X, y_end - VFL_SIGN * b, VFL_Z), cq.Vector(0, VFL_SIGN, 0))
 
 
 def vfl_module() -> cq.Workplane:
     """Envelope of the ferrule adapter and laser module behind the VFL opening (not a chosen part)."""
-    y_end = H / 2 - 0.4
-    adapter = cq.Solid.makeCylinder(VFL_TUBE_D / 2, 16.0, cq.Vector(VFL_X, y_end - 16.0, VFL_Z), cq.Vector(0, 1, 0))
-    laser = cq.Solid.makeCylinder(3.5, VFL_TUBE_L - 16.0, cq.Vector(VFL_X, y_end - VFL_TUBE_L, VFL_Z), cq.Vector(0, 1, 0))
+    adapter, laser = vfl_seg(VFL_TUBE_D / 2, 0.0, 16.0), vfl_seg(3.5, 16.0, VFL_TUBE_L)
     return cq.Workplane("XY").add(adapter).union(cq.Workplane("XY").add(laser))
 
 
@@ -308,13 +335,10 @@ def references() -> dict[str, cq.Workplane]:
     else:
         for x, y, z, w, l, t in pack_cells():
             cells = cells.union(cq.Workplane("XY").box(w, l, t).translate((x, y, z)))
-    refs = {
-        "ref_display": cq.Workplane("XY").box(MODULE_W, MODULE_H, MODULE_T)
-        .translate((0, DISPLAY_Y, Z_DISPLAY)),
-        "pcb_main": board_assembly("main"),
-        "pcb_lower": board_assembly("lower"),
-        "ref_cells": cells,
-    }
+    refs = {}
+    if HAS_DISPLAY:
+        refs["ref_display"] = cq.Workplane("XY").box(MODULE_W, MODULE_H, MODULE_T).translate((0, DISPLAY_Y, Z_DISPLAY))
+    refs.update({"pcb_main": board_assembly("main"), "pcb_lower": board_assembly("lower"), "ref_cells": cells})
     if HAS_VFL:
         refs["ref_vfl"] = vfl_module()
     return refs
@@ -382,23 +406,27 @@ def main() -> int:
                 v = 0.0
             ok &= v < 1.0
             report.append(f"| {a} | {b} | {v:.1f}{'' if v < 1.0 else ' **CLASH**'} |")
-    jacks = WALL + MODULE_T + 2.0 + PCB_T + 0.6 + RJ45_BODY_H + 0.6 + WALL
+    jacks = WALL + MODULE_T + FRONT_GAP + PCB_T + 0.6 + RJ45_BODY_H + 0.6 + WALL
     report += ["", "## Depth stack behind the main board (the tallest board part is the RJ45 jack)", "",
-               f"front wall {WALL} + display {MODULE_T} + gap 2.0 + PCB {PCB_T} + clearance 0.6 "
+               f"front wall {WALL} + display {MODULE_T} + gap {FRONT_GAP} + PCB {PCB_T} + clearance 0.6 "
                f"+ jack {RJ45_BODY_H} + clearance 0.6 + rear wall {WALL} = **{jacks:.1f} mm** "
                f"against {D:.1f} mm outside depth "
                f"({'fits' if jacks <= D else 'DOES NOT FIT'}, {D - jacks:+.1f} mm).", ""]
     ok &= jacks <= D
     if PACK is None:
-        stack = WALL + MODULE_T + 2.0 + PCB_T + 0.6 + CELL_D + 0.6 + WALL
+        stack = WALL + MODULE_T + FRONT_GAP + PCB_T + 0.6 + CELL_D + 0.6 + WALL
         what = f"cell {CELL_D}"
         mid = f"PCB {PCB_T} + clearance 0.6 + "
-    else:                                  # the pack sits behind the display, where there is no board
-        stack = WALL + MODULE_T + 2.0 + PACK["t"] + 0.6 + WALL
+    elif HAS_DISPLAY:                      # the pack sits behind the display, where there is no board
+        stack = WALL + MODULE_T + FRONT_GAP + PACK["t"] + 0.6 + WALL
         what = f"pouch cell {PACK['t']}"
         mid = ""
+    else:                                  # X0: the pack sits behind the lower board
+        stack = WALL + FRONT_GAP + PCB_T + 0.6 + PACK["t"] + 0.6 + WALL
+        what = f"pouch cell {PACK['t']}"
+        mid = f"PCB {PCB_T} + clearance 0.6 + "
     report += ["## Depth stack at the battery", "",
-               f"front wall {WALL} + display {MODULE_T} + gap 2.0 + {mid}{what} + clearance 0.6 + door {WALL} "
+               f"front wall {WALL} + display {MODULE_T} + gap {FRONT_GAP} + {mid}{what} + clearance 0.6 + door {WALL} "
                f"= **{stack:.1f} mm** against {D:.1f} mm outside depth "
                f"({'fits' if stack <= D else 'DOES NOT FIT'}, {D - stack:+.1f} mm).", ""]
     ok &= stack <= D

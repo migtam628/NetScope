@@ -1,7 +1,7 @@
 """The committed 3D viewers must carry the committed models and describe the housings' real openings.
 
 The viewers are built by mechanical/viewer/build.py (needs node and CadQuery, so CI cannot rebuild them); this
-checks the committed copies, so a changed GLB without a rebuilt viewer fails here. X1 and X2 are both covered.
+checks the committed copies, so a changed GLB without a rebuilt viewer fails here. X1, X2 and X0 are all covered.
 """
 import base64
 import hashlib
@@ -19,6 +19,10 @@ VARIANTS = {
                keys=["A", "SD", "B", "C", "USB"], top=4, label="NetScope X1", spec="108 &times; 212 &times; 40 mm &middot; 5 in screen"),
     "x2": dict(viewer=MECH / "viewer" / "netscope-x2-viewer.html", glb=MECH / "out" / "x2" / "netscope_x2_assembled.glb",
                keys=["A", "SD", "B", "C", "VFL", "USB"], top=5, label="NetScope X2", spec="138.5 &times; 263 &times; 31 mm &middot; 8 in screen"),
+    # the X0 has no display, so its viewer carries no screen captures; the VFL is on the bottom end beside USB-C
+    "x0": dict(viewer=MECH / "viewer" / "netscope-x0-viewer.html", glb=MECH / "out" / "x0" / "netscope_x0_assembled.glb",
+               keys=["A", "SD", "B", "C", "USB", "VFL"], top=4, label="NetScope X0", screens=False,
+               spec="108 &times; 164 &times; 30 mm &middot; no screen: used from a phone"),
 }
 
 
@@ -61,7 +65,11 @@ def test_viewer_lists_exactly_the_real_openings(v):
 def test_viewer_is_self_contained_and_says_what_it_is(v):
     html = _html(v)
     assert not re.search(r'(src|href)="https?://', html), "must work offline"
-    assert "Not a photograph" in html and "simulated data" in html
+    assert "Not a photograph" in html
+    if VARIANTS[v].get("screens", True):
+        assert "simulated data" in html
+    else:
+        assert "has not been tested on any phone" in html and _cfg(v)["screens"] == []
     assert VARIANTS[v]["label"] in html
     cfg = _cfg(v)
     assert all(s["src"].startswith("data:image/jpeg;base64,") for s in cfg["screens"] if s["id"] != "off")

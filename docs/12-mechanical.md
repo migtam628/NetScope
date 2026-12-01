@@ -59,6 +59,10 @@ Regenerate: `python demo/capture_screens.py` (the UI on the display), `python me
 
 The same scripts build the X2 concept (8 inch display, 138.5 x 263 x 31 mm, flat pouch pack, VFL port and key) when run with `NETSCOPE_VARIANT=x2`; its outputs go to `mechanical/out/x2/` and `mechanical/renders/x2/`, and its viewer is `mechanical/viewer/netscope-x2-viewer.html`. The X1 outputs above are unchanged. Everything about the X2, including what it forces on the electronics and what has not been designed, is in `docs/16-netscope-x2.md`.
 
+## X0 variant (added 2026-12-01)
+
+`NETSCOPE_VARIANT=x0` builds the no-screen concept (108 x 164 x 30 mm, two flat pouch cells, Test / VFL / Power keys, VFL on the bottom end beside USB-C, a label recess where the display would be); outputs go to `mechanical/out/x0/` and `mechanical/renders/x0/`, and its viewer is `mechanical/viewer/netscope-x0-viewer.html`. The X1 and X2 outputs are unchanged (their STL files are byte-identical before and after the change). Everything about the X0, including what is not established, is in `docs/19-netscope-x0.md`; it is used from the phone app (`docs/18-phone-app.md`).
+
 ## Rev A concept
 
 | | |
