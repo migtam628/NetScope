@@ -138,8 +138,10 @@ def inputs_hash() -> str:
     compares it with the current sources so a committed copy cannot silently go stale."""
     import hashlib
     h = hashlib.sha256()
-    files = [*sorted((ROOT / "firmware" / "netscope").rglob("*.py")), *sorted(UI.iterdir()),
-             *sorted(WEB.iterdir()), Path(__file__).resolve()]
+    engine = ROOT / "firmware" / "netscope"
+    # netscope/ble (the phone link) is not part of what the demo shows or embeds, so it is not an input
+    files = [*sorted(f for f in engine.rglob("*.py") if "ble" not in f.relative_to(engine).parts[:1]),
+             *sorted(UI.iterdir()), *sorted(WEB.iterdir()), Path(__file__).resolve()]
     for f in files:
         if f.is_file():
             data = f.read_bytes().replace(b"\r\n", b"\n")      # a Windows checkout may have CRLF line endings

@@ -16,6 +16,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v4          # the demo build and the phone-app protocol tests run JavaScript
+        with:
+          node-version: "22"
       - run: pip install -e "firmware[dev]"
       - run: pytest
         working-directory: firmware

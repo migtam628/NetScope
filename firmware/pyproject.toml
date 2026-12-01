@@ -8,7 +8,8 @@ dependencies = ["aiohttp>=3.9", "fpdf2>=2.7"]
 
 [project.optional-dependencies]
 device = ["pyserial>=3.5"]
-dev = ["pytest>=8"]
+ble = ["cryptography>=42"]            # the Bluetooth link of the phone app (X0, and X1/X2 with a radio)
+dev = ["pytest>=8", "cryptography>=42"]
 
 [project.scripts]
 netscope = "netscope.__main__:main"
@@ -18,8 +19,8 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [tool.setuptools]
-packages = ["netscope", "netscope.api", "netscope.cable", "netscope.engine", "netscope.hal",
-            "netscope.net", "netscope.reports"]
+packages = ["netscope", "netscope.api", "netscope.ble", "netscope.cable", "netscope.engine",
+            "netscope.hal", "netscope.net", "netscope.reports"]
 
 [tool.setuptools.dynamic]
 version = { attr = "netscope.__version__" }

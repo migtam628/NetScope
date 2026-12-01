@@ -1,0 +1,11 @@
+{
+  "name": "netscope-app",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NetScope phone app: a web app that talks to a NetScope unit over Bluetooth LE. Concept; not built or tested on a phone.",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "scripts": {
+    "test": "node test/ble-vectors.mjs"
+  }
+}
