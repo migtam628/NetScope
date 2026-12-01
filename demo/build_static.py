@@ -167,8 +167,8 @@ def build_screen(snap: dict) -> str:
     css = (UI / "style.css").read_text(encoding="utf-8")
     app = script_safe((UI / "app.js").read_text(encoding="utf-8"))
     shim = script_safe((WEB / "static-api.js").read_text(encoding="utf-8"))
-    app = _once(app, "location.href = `/api/reports/${id}/export.${b.dataset.x}`;",
-                "window.__nsExport(id, b.dataset.x);", "report export link")
+    app = _once(app, "download(`reports/${id}/export.${b.dataset.x}`)",
+                "window.__nsExport(id, b.dataset.x)", "report export link")
     data = json.dumps(snap, separators=(",", ":"), ensure_ascii=False).replace("</", "<\\/")
     page = _once(page, '<link rel="stylesheet" href="/ui/style.css">', f"<style>{css}</style>", "stylesheet link")
     page = _once(page, '<script type="module" src="/ui/app.js"></script>',

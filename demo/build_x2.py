@@ -187,7 +187,8 @@ def build_screen_x2(snap: dict) -> str:
         if dev.get("model"):
             dev["model"] = "NetScope X2 concept (simulated)"
     page = BS.build_screen(snap)
-    page = BS._once(page, "<h1>NetScope X1</h1>", "<h1>NetScope X2</h1>", "home heading")
+    page = BS._once(page, r"<h1>${esc(((state.info.device || {}).model || 'NetScope X1').replace(/ \(simulator\)$/, ''))}</h1>",
+                    "<h1>NetScope X2</h1>", "home heading")
     return BS._once(page, "</head>", f"<style>#frame {{ width: {UI_W}px !important }}</style></head>", "head end")
 
 

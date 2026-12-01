@@ -22,6 +22,34 @@ jobs:
       - run: pip install -e "firmware[dev]"
       - run: pytest
         working-directory: firmware
+  phone-app:
+    # The phone app in a real browser against the simulated unit, then the native wrapper's JavaScript and the
+    # Android / iOS project scaffolding.  Nothing here builds an APK or an IPA or touches a radio.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: pip install -e "firmware[dev]" playwright
+      - run: npm ci --no-audit --no-fund
+        working-directory: app
+      - run: pytest tests/test_phone_app.py tests/test_ble_interop.py -v
+        working-directory: firmware
+        env:
+          NETSCOPE_CHROME: /usr/bin/google-chrome
+      - run: node build.mjs --native
+        working-directory: app
+      - run: |
+          npx cap add android
+          npx cap add ios
+          node native/patch-platforms.mjs
+          npx cap sync
+        working-directory: app
   coprocessor-core:
     runs-on: ubuntu-latest
     steps:

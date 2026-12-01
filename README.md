@@ -13,7 +13,7 @@ pip install -e ".[dev]"
 python -m netscope serve                             # open http://127.0.0.1:8080/
 python -m netscope scenarios                         # 21 simulated situations
 python -m netscope --scenario dns_fail run autodiag
-pytest                                               # 412 tests
+pytest                                               # 423 tests
 make -C coproc test                                  # coprocessor C core
 ```
 
@@ -26,6 +26,8 @@ make -C coproc test                                  # coprocessor C core
 **360 degree model, every port:** open `mechanical/viewer/netscope-x1-viewer.html` (one offline file: orbit, jump to a port, X-ray, explode), or watch `mechanical/renders/turntable_360.mp4`. Five openings, all on the two ends; none on the sides. See `docs/12-mechanical.md`.
 
 **X2 concept (8 inch display, thinner body, VFL port):** `demo/dist/netscope-x2-concept-demo.html` (open it: the device, a 3D tab, the top end, the proposed VFL), `mechanical/viewer/netscope-x2-viewer.html`, `mechanical/renders/x2/`. A mechanical concept on the X1's electronics; nothing built, the VFL not designed. See `docs/16-netscope-x2.md`.
+
+**Phone app (concept):** `app/` and `docs/18-phone-app.md`; the Bluetooth link it uses is `docs/17-ble-protocol.md`. Run it against a simulated unit with `python -m netscope.ble.simserver` (after `node app/build.mjs`). Not run on a phone or over a radio.
 
 ![Ports](mechanical/renders/45_port_sheet.png)
 
@@ -63,6 +65,7 @@ Why each was chosen, and what was rejected, is in `docs/02-architecture.md`.
 | `hardware/kicad/` | KiCad 9 projects. Lower (keypad / USB-C) board: real schematic, routed, rule-checked, Gerbers. Main board: block level only (ERC clean, matches the netlist, outline with placement guides); see its README for what blocks real capture |
 | `hardware/remote-terminator/` | RT-1 remote terminator: KiCad schematic and routed two-layer board (rev A, rule-checked, not fabricated), Gerbers, BOM |
 | `demo/` | Interactive demo: device shell around the real touch UI, live server and one-file offline build, screenshots and a tour video |
+| `app/` | Phone app (concept): the touch UI in a shell that pairs with a unit and talks to it over Bluetooth LE; Capacitor wrapper for Android and iOS, not built or tested on a phone. See `docs/18-phone-app.md` |
 | `mechanical/` | Parametric enclosure and full assembly, assembled and exploded (CadQuery): STEP, GLB, STL, 3MF, drawings, shaded images, assemble/explode animation, 360 degree turntable and labelled port views, one-file 3D viewer |
 | `tools/` | Netlist check, schematic renderer, KiCad generators and checkers (main board, RT-1), cost roll-up, power budget |
 

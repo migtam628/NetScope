@@ -12,6 +12,11 @@
 
 import * as P from "./protocol.js";
 
+/** The link went away; not a protocol failure.  `code` is 0. */
+export class LinkClosedError extends Error {
+  constructor(reason) { super(reason); this.name = "LinkClosedError"; this.code = 0; }
+}
+
 export class Central {
   constructor({ write, secret, phoneId = 0, mode = P.MODE_NORMAL, attMtu = P.DEFAULT_ATT_MTU,
                 caps = P.CAP_DEFLATE, onEvent = null, onError = null, timeoutMs = 10000, nonce = null }) {
@@ -76,7 +81,7 @@ export class Central {
   }
 
   _fail(e) {
-    if (!(e instanceof P.ProtocolError)) e = new P.ProtocolError(P.ERR_PROTOCOL, String(e && e.message || e));
+    if (!(e instanceof P.ProtocolError) && !(e instanceof LinkClosedError)) e = new P.ProtocolError(P.ERR_PROTOCOL, String(e && e.message || e));
     if (!this.error) this.error = e;                 // the first error is the cause; later ones follow from it
     if (this._ack) { clearTimeout(this._ack.timer); this._ack.reject(this.error); this._ack = null; }
     for (const p of this._pending.values()) { clearTimeout(p.timer); p.reject(this.error); }
@@ -86,7 +91,7 @@ export class Central {
 
   /** The link went away (the transport calls this); pending requests fail. */
   close(reason = "disconnected") {
-    this._fail(new P.ProtocolError(P.ERR_PROTOCOL, reason));
+    this._fail(new LinkClosedError(reason));
   }
 
   /** -> {status, ctype, contentType, body: Uint8Array}.  `body` may be a Uint8Array, a string or null. */

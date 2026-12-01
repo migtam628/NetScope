@@ -121,3 +121,19 @@ def test_js_phone_pairs_and_uses_a_python_unit(att_mtu):
     assert store.phones == {}                                          # the phone revoked itself
     assert ("GET", "/etc/passwd") not in calls and ("GET", "/api/../etc/passwd") not in calls
     assert sent < 120_000                                              # /api/big alone is ~190 kB uncompressed
+
+
+@needs_node
+def test_platform_patch_script_is_idempotent():
+    r = subprocess.run([NODE, str(APP / "test" / "patch-platforms.mjs")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "patch-platforms: ok" in r.stdout
+
+
+@needs_node
+@pytest.mark.skipif(not (APP / "node_modules" / "esbuild").exists(), reason="run `npm ci` in app/ first")
+def test_native_transport_wiring_against_a_fake_plugin():
+    """Our calls into the Capacitor Bluetooth plugin (a fake one: the real plugin needs a phone)."""
+    r = subprocess.run([NODE, str(APP / "test" / "capacitor-transport.mjs")], capture_output=True, text=True, timeout=120)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "capacitor-transport: ok" in r.stdout

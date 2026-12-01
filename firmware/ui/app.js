@@ -11,6 +11,10 @@ const api = async (path, body, method) => {
   return data;
 };
 
+// An export is a file the browser downloads.  A page that embeds this UI and cannot use a plain link
+// (the phone app, where the data arrives over Bluetooth) provides window.nsDownload(apiPath) instead.
+const download = path => window.nsDownload ? window.nsDownload(path) : void (location.href = '/api/' + path);
+
 const state = { info: {}, tools: [], session: {}, diagnosis: null, overall: null, sessionType: null,
   stack: [], tech: (() => { try { return localStorage.getItem('tech') || ''; } catch (e) { return ''; } })() };
 
@@ -241,7 +245,7 @@ const failBox = e => `<div class="card edge-FAIL"><h3>Test did not run</h3><p>${
 
 // ---------------------------------------------------------------- screens
 screens.home = () => {
-  view.innerHTML = `<h1>NetScope X1</h1>
+  view.innerHTML = `<h1>${esc(((state.info.device || {}).model || 'NetScope X1').replace(/ \(simulator\)$/, ''))}</h1>
     ${row('auto', 'Auto Diagnose', 'Connect a cable to the test port, then start', { cls: 'primary', glyph: 'auto' })}
     ${row('tool:cable', 'Cable Test', 'Wiremap, length, distance to fault', { glyph: 'cable' })}
     ${row('poe', 'PoE Analyzer', 'Standard, class, voltage, load test', { glyph: 'poe' })}
@@ -385,7 +389,7 @@ screens.report = async id => {
       <p class="dim small">On the device, exports are written to USB storage. In the simulator they download.</p>
       ${r.diagnosis && r.diagnosis.headline ? diagnosisCard(r.diagnosis) : ''}${r.results.map(x => resultCard(x, false)).join('')}
       <div class="btns"><button class="btn danger" id="del">Delete report</button></div>`;
-    view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { location.href = `/api/reports/${id}/export.${b.dataset.x}`; });
+    view.querySelectorAll('[data-x]').forEach(b => b.onclick = () => download(`reports/${id}/export.${b.dataset.x}`));
     $('#del').onclick = async () => { if (await confirmBox('Delete this report?', 'It is removed from the device. Exported copies are not affected.', 'Delete report')) { await api('reports/' + id, undefined, 'DELETE'); back(); } };
   } catch (e) { view.innerHTML = failBox(e); }
   focusFirst();

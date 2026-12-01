@@ -84,6 +84,7 @@ TDR_JITTER = dict(A=-0.4, B=0.4, C=0.3, D=-0.3)  # fixed, so results are repeata
 
 
 class SimHal(Hal):
+    model = "NetScope X1 (simulator)"      # a variant's simulated unit may name itself (netscope.ble.simserver does)
     name = "sim"
     provenance = "simulated"
 
@@ -103,7 +104,7 @@ class SimHal(Hal):
 
     # -- device ------------------------------------------------------------
     def device_info(self) -> dict:
-        return dict(model="NetScope X1 (simulator)", serial="SIM-000001", hw_rev="sim")
+        return dict(model=self.model, serial="SIM-000001", hw_rev="sim")
 
     def battery(self) -> dict:
         return dict(percent=78, voltage_v=3.87, current_ma=-950, temp_c=31.5, health_pct=97,
