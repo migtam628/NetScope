@@ -63,28 +63,64 @@ def test_jitter_is_mean_change_between_samples():
     assert speedtest.jitter([5]) == 0 and speedtest.jitter([]) == 0
 
 
+def steps(rows):
+    """(start, end, bytes) from (end, bytes) rows, each step starting where the previous one ended."""
+    out, prev = [], 0.0
+    for end, n in rows:
+        out.append((prev, end, n))
+        prev = end
+    return out
+
+
 def test_rate_excludes_the_warm_up_window():
     # 4 s run: the first second is slow (1 MB/s), then 10 MB/s.  Warm-up is the first 25% = 1 s.
-    ev = [(i / 10, 100_000) for i in range(10)] + [(1 + i / 10, 1_000_000) for i in range(1, 31)]
-    rate, trimmed = speedtest.rate_mbps(ev, 4.0)
-    assert trimmed and rate == pytest.approx(80.0, rel=0.05)         # 10 MB/s = 80 Mb/s
-    overall = sum(n for _, n in ev) * 8 / ev[-1][0] / 1e6
+    rows = [(i / 10, 100_000) for i in range(1, 11)] + [(1 + i / 10, 1_000_000) for i in range(1, 31)]
+    rate, trimmed = speedtest.rate_mbps(steps(rows), 4.0)
+    assert trimmed and rate == pytest.approx(80.0, rel=0.02)         # 10 MB/s = 80 Mb/s
+    overall = sum(n for _, n in rows) * 8 / rows[-1][0] / 1e6
     assert overall < rate                                            # including warm-up would read low
 
 
 def test_a_run_ended_early_by_the_data_cap_is_still_trimmed():
     """A gigabit link reaches a 250 MB cap in about 2 s of an 8 s test: the warm-up must scale with
     the time the run took, or the whole run falls inside it and slow start is counted."""
-    ev = [(i / 100, 125_000) for i in range(1, 51)]                    # 0.5 s at 10 MB/s ...
-    ev += [(0.5 + i / 100, 1_250_000) for i in range(1, 151)]         # ... then 125 MB/s for 1.5 s
-    rate, trimmed = speedtest.rate_mbps(ev, 8.0)                       # planned 8 s, ended at 2.0 s
+    rows = [(i / 100, 125_000) for i in range(1, 51)]                  # 0.5 s at 10 MB/s ...
+    rows += [(0.5 + i / 100, 1_250_000) for i in range(1, 151)]       # ... then 125 MB/s for 1.5 s
+    rate, trimmed = speedtest.rate_mbps(steps(rows), 8.0)              # planned 8 s, ended at 2.0 s
     assert trimmed and rate == pytest.approx(1000.0, rel=0.02)         # 125 MB/s = 1000 Mb/s
 
 
 def test_rate_of_a_run_too_short_to_trim_uses_everything():
-    rate, trimmed = speedtest.rate_mbps([(0.05, 125_000), (0.10, 125_000)], 4.0)
+    rate, trimmed = speedtest.rate_mbps([(0.0, 0.05, 125_000), (0.05, 0.10, 125_000)], 4.0)
     assert not trimmed and rate == pytest.approx(20.0, rel=0.01)
     assert speedtest.rate_mbps([], 4.0) == (0.0, False)
+    assert speedtest.rate_mbps([(0.0, 1.0, 0)], 4.0) == (0.0, False)
+
+
+def test_staggered_requests_from_several_streams_add_up():
+    """Four streams each send a 600 kB request that takes 0.3 s, back to back, starting at different
+    moments: a steady 64 Mb/s in all."""
+    events = []
+    for stream in range(4):
+        t = stream * 0.075
+        while t < 4.0:
+            events.append((t, t + 0.3, 600_000))
+            t += 0.3
+    rate, trimmed = speedtest.rate_mbps(events, 4.0)
+    assert trimmed and rate == pytest.approx(4 * 600_000 / 0.3 * 8 / 1e6, rel=0.03)
+
+
+def test_one_long_step_is_not_credited_whole_to_the_window():
+    """One request carrying 3.9 MB takes the whole 3.9 s: 8 Mb/s.  Its bytes were moving all along, so
+    only the part inside the window counts.  Counting all of it when it is acknowledged reads 10.7."""
+    rate, _ = speedtest.rate_mbps([(0.0, 3.9, 3_900_000)], 4.0)
+    assert rate == pytest.approx(8.0, rel=0.01)
+    assert speedtest.rate_mbps([(3.9, 3.9, 3_900_000)], 4.0)[0] == pytest.approx(10.67, rel=0.01)
+
+
+def test_a_zero_length_step_is_a_point_sample():
+    rate, trimmed = speedtest.rate_mbps([(i / 10, i / 10, 100_000) for i in range(1, 41)], 4.0)
+    assert trimmed and rate == pytest.approx(8.0, rel=0.05)            # 1 MB/s
 
 
 # --------------------------------------------------------------------------- the reference server
@@ -155,7 +191,7 @@ def test_a_throttled_server_is_measured_at_the_rate_the_server_actually_moved():
 
     def truth(events):                                   # the server's rate, from its own record
         t0 = min(t for t, _ in events)
-        return speedtest.rate_mbps([(t - t0, n) for t, n in events], 3.0)[0]
+        return speedtest.rate_mbps([(t - t0, t - t0, n) for t, n in events], 3.0)[0]
     assert r["download_mbps"] == pytest.approx(truth(sent), rel=0.10)
     assert r["upload_mbps"] == pytest.approx(truth(got), rel=0.15)
     assert truth(sent) > 4 and truth(got) > 4            # the throttle did run (not an empty comparison)

@@ -145,22 +145,34 @@ def jitter(ms: list[float]) -> float:
     return statistics.fmean(abs(b - a) for a, b in zip(ms, ms[1:])) if len(ms) > 1 else 0.0
 
 
-def rate_mbps(events: list[tuple[float, int]], seconds: float) -> tuple[float, bool]:
-    """Goodput in Mb/s from (seconds since start, bytes) events.  -> (rate, warm-up excluded).
+def _share(start: float, end: float, lo: float, hi: float) -> float:
+    """The fraction of a transfer step that falls inside [lo, hi], assuming it ran at a steady rate."""
+    if end <= start:                                   # a point sample
+        return 1.0 if lo <= start <= hi else 0.0
+    return max(0.0, min(end, hi) - max(start, lo)) / (end - start)
 
-    After the warm-up the rate is the bytes that arrived *after* the first kept sample divided by the
-    time from that sample to the last one.  (The first sample's own bytes arrived before the clock
-    started, so counting them would bias a short window upwards.)"""
+
+def rate_mbps(events: list[tuple[float, float, int]], seconds: float) -> tuple[float, bool]:
+    """Goodput in Mb/s from (start, end, bytes) steps, in seconds since the phase began.
+    -> (rate, warm-up excluded).
+
+    Each step is spread evenly over the time it took, and only the part inside the measuring window
+    counts.  That matters for upload: a request is only known to have arrived when it is acknowledged,
+    and on a slow link one request is a good fraction of the window.  Counting it whole at its
+    acknowledgement (as a point) reads high by about one request per stream; spreading it does not.
+
+    The window runs from 25% of the time the run actually took to its end (the planned time, or when
+    the last step finished if that was sooner, as when a fast link hits the data cap)."""
+    events = [e for e in events if e[2] > 0]
     if not events:
         return 0.0, False
-    events = sorted(events)
-    # A fraction of the run that actually happened: a fast link can hit the data cap long before
-    # `seconds`, and trimming a fixed share of the planned time would then discard the whole run.
-    warm = min(seconds, events[-1][0]) * WARMUP_FRACTION
-    kept = [e for e in events if e[0] >= warm]
-    if len(kept) >= 3 and kept[-1][0] - kept[0][0] >= 0.25:
-        return sum(n for _, n in kept[1:]) * 8 / (kept[-1][0] - kept[0][0]) / 1e6, True
-    return sum(n for _, n in events) * 8 / max(events[-1][0], 1e-6) / 1e6, False   # too short to trim
+    last = max(e[1] for e in events)
+    end = min(seconds, last)
+    lo = end * WARMUP_FRACTION
+    if end - lo >= 0.25:
+        moved = sum(n * _share(s, e, lo, end) for s, e, n in events)
+        return moved * 8 / (end - lo) / 1e6, True
+    return sum(n for _, _, n in events) * 8 / max(last, 1e-6) / 1e6, False     # too short to trim
 
 
 class _Phase:
@@ -170,7 +182,7 @@ class _Phase:
         self.t0 = time.perf_counter()
         self.deadline = self.t0 + seconds
         self.max_bytes, self.total = max_bytes, 0
-        self.events: list[tuple[float, int]] = []
+        self.events: list[tuple[float, float, int]] = []
         self.errors: list[str] = []
         self.lock = threading.Lock()
 
@@ -178,9 +190,11 @@ class _Phase:
     def done(self) -> bool:
         return time.perf_counter() >= self.deadline or self.total >= self.max_bytes
 
-    def add(self, n: int) -> None:
+    def add(self, started: float, n: int) -> None:
+        """`n` bytes moved between `started` (a perf_counter time) and now."""
+        now = time.perf_counter()
         with self.lock:
-            self.events.append((time.perf_counter() - self.t0, n))
+            self.events.append((started - self.t0, now - self.t0, n))
             self.total += n
 
     def fail(self, msg: str) -> None:
@@ -198,6 +212,7 @@ def _download_worker(t: _Target, ph: _Phase) -> None:
             declared = r.getheader("Content-Length")
             if declared is not None and int(declared) != DOWN_CHUNK:
                 raise SpeedtestError("the server does not implement /__down?bytes=N")
+            since = time.perf_counter()          # data flows from here; the wait for headers is not "moving"
             while True:
                 if ph.done:
                     c.close()          # abandon the rest of this response
@@ -205,7 +220,8 @@ def _download_worker(t: _Target, ph: _Phase) -> None:
                 data = r.read1(READ_BLOCK)   # what has arrived, not a full block: finer timing
                 if not data:
                     break
-                ph.add(len(data))
+                ph.add(since, len(data))
+                since = time.perf_counter()
         c.close()
     except (OSError, http.client.HTTPException, SpeedtestError, ValueError) as e:
         ph.fail(str(e) or type(e).__name__)
@@ -225,7 +241,7 @@ def _upload_worker(t: _Target, ph: _Phase, pool: bytes) -> None:
             _check(r)
             r.read()
             took = max(time.perf_counter() - t1, 1e-3)
-            ph.add(len(body))          # counted when the server has acknowledged it
+            ph.add(t1, len(body))      # known to have arrived when acknowledged; spread over the request
             size = int(min(UP_MAX, max(UP_MIN, size * (0.5 + 0.5 * UP_TARGET_S / took))))
         c.close()
     except (OSError, http.client.HTTPException, SpeedtestError, ValueError) as e:
