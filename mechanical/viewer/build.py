@@ -29,6 +29,13 @@ from PIL import Image  # noqa: E402
 
 E = A.E
 SUB = "" if E.NAME == "x1" else E.NAME
+
+
+def spec_line() -> str:
+    """The size readout under the title: the camera auto-fits, so without it the X1 and X2 look alike."""
+    share = E.ACTIVE_W * E.ACTIVE_H / (E.W * E.H)
+    return (f"{E.W:g} &times; {E.H:g} &times; {E.D:g} mm &middot; {E.DISPLAY_IN} in screen, "
+            f"{E.ACTIVE_W:g} &times; {E.ACTIVE_H:g} mm, {share:.0%} of the front")
 OUT = HERE / f"netscope-{E.NAME}-viewer.html"
 
 PORT_TEXT = {
@@ -55,7 +62,8 @@ PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", "visible laser, top
                     "proposed, not designed")
 VARIANT_NOTE = {"x1": "",
                 "x2": " The X2 is a concept derived from the X1: its battery, key switches and one resistor bank are placeholders, "
-                      "the VFL is proposed, and the screen shows the X1's UI (there is no VFL screen yet). See docs/16."}
+                      "its 8 inch panel (a different maker from the X1's) is not checked against the electronics, the VFL is proposed, "
+                      "and the screen shows the X1's UI widened to 800 px (there is no VFL screen yet). See docs/16."}
 
 SCREEN_LIST = [
     ("home", "Home", "Home screen. Simulated data."),
@@ -107,6 +115,7 @@ def main(argv=None) -> int:
     html = (HERE / "src" / "template.html").read_text(encoding="utf-8")
     html = (html.replace("{{CSS}}", (HERE / "src" / "viewer.css").read_text(encoding="utf-8"))
                 .replace("{{LABEL}}", E.LABEL)
+                .replace("{{SPEC}}", spec_line())
                 .replace("{{VARIANT_NOTE}}", VARIANT_NOTE[E.NAME])
                 .replace("{{GLB_SHA}}", hashlib.sha256(glb).hexdigest())
                 .replace("{{CFG}}", json.dumps(config(), separators=(",", ":")).replace("</", "<\\/"))

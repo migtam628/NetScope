@@ -8,7 +8,8 @@ Chromium.  Every image shows simulated data (the status bar says so).
 
     python demo/capture_screens.py --product X2 --out mechanical/renders/x2/screens
 
---product only rewrites the heading on the home screen, which the UI hard-codes as "NetScope X1": the X2 would
+--width widens the UI frame at capture time (the X2's 8 inch panel is 800 x 1280); the firmware UI itself is still
+720 wide, so this shows how the layout reflows, not a shipped build.  --product only rewrites the heading on the home screen, which the UI hard-codes as "NetScope X1": the X2 would
 run the same firmware, and there is no X2 firmware or X2 screen yet.  Nothing else on the screen is touched.
 """
 from __future__ import annotations
@@ -46,7 +47,10 @@ async def run(a) -> None:
         async with async_playwright() as p:
             kw = dict(executable_path=a.chrome) if a.chrome else {}
             b = await p.chromium.launch(args=["--no-sandbox"], **kw)
-            pg = await b.new_page(viewport={"width": 720, "height": 1280}, device_scale_factor=a.scale)
+            pg = await b.new_page(viewport={"width": a.width, "height": 1280}, device_scale_factor=a.scale)
+            if a.width != 720:
+                await pg.add_init_script("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
+                                         "s.textContent = '#frame { width: %dpx !important }'; document.head.appendChild(s); })" % a.width)
             for name, (scenario, tile, taps) in SCREENS.items():
                 await pg.goto(f"http://127.0.0.1:{a.port}/")
                 await pg.evaluate("s => fetch('/api/sim/scenario', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({id:s})})", scenario)
@@ -72,6 +76,7 @@ def main(argv=None) -> int:
     p.add_argument("--port", type=int, default=8091)
     p.add_argument("--scale", type=float, default=1.5)
     p.add_argument("--chrome", default=None)
+    p.add_argument("--width", type=int, default=720, help="panel width in pixels (720 for the X1, 800 for the X2's 8 inch panel)")
     p.add_argument("--product", default=None, help='rewrite the home heading "NetScope X1" to "NetScope <product>" (X2 images)')
     asyncio.run(run(p.parse_args(argv)))
     return 0

@@ -16,9 +16,9 @@ MECH = ROOT / "mechanical"
 
 VARIANTS = {
     "x1": dict(viewer=MECH / "viewer" / "netscope-x1-viewer.html", glb=MECH / "out" / "netscope_x1_assembled.glb",
-               keys=["A", "SD", "B", "C", "USB"], top=4, label="NetScope X1"),
+               keys=["A", "SD", "B", "C", "USB"], top=4, label="NetScope X1", spec="108 &times; 212 &times; 40 mm &middot; 5 in screen"),
     "x2": dict(viewer=MECH / "viewer" / "netscope-x2-viewer.html", glb=MECH / "out" / "x2" / "netscope_x2_assembled.glb",
-               keys=["A", "SD", "B", "C", "VFL", "USB"], top=5, label="NetScope X2"),
+               keys=["A", "SD", "B", "C", "VFL", "USB"], top=5, label="NetScope X2", spec="138.5 &times; 263 &times; 31 mm &middot; 8 in screen"),
 }
 
 
@@ -67,6 +67,14 @@ def test_viewer_is_self_contained_and_says_what_it_is(v):
     assert all(s["src"].startswith("data:image/jpeg;base64,") for s in cfg["screens"] if s["id"] != "off")
 
 
+@pytest.mark.parametrize("v", VARIANTS)
+def test_viewer_states_its_size_and_screen(v):
+    """The camera auto-fits, so the viewer must say how big the device and its screen are."""
+    html = _html(v)
+    assert 'class="spec">' + VARIANTS[v]["spec"] in html
+    assert _cfg(v)["dims"]["W"] == float(VARIANTS[v]["spec"].split(" ")[0])
+
+
 def test_x1_viewer_has_no_vfl_and_does_not_mention_the_x2():
     cfg = _cfg("x1")
     assert "VFL" not in [p["key"] for p in cfg["ports"]]
@@ -91,3 +99,4 @@ def test_x2_viewer_says_it_is_a_concept_and_shows_the_x1_ui():
     assert "concept derived from the X1" in html
     assert "no VFL screen" in html
     assert "placeholders" in html
+    assert "different maker" in html and "800 px" in html

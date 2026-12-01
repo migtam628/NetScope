@@ -38,7 +38,7 @@ WALL = 2.5
 Z_FRONT, Z_BACK = D / 2, -D / 2
 Z_SPLIT = S["Z_SPLIT"]              # front shell is Z_SPLIT..Z_FRONT
 
-# ---- display: Raspberry Pi Touch Display 2 (5 inch on the X1, 7 inch on the X2) ----------------------------
+# ---- display: Raspberry Pi Touch Display 2, 5 inch (X1); Waveshare 8-DSI-TOUCH-A, 8 inch (X2) ----------------
 DISPLAY_IN = S["display_in"]
 ACTIVE_W, ACTIVE_H = S["active"]    # from the maker's product page / brief
 MODULE_W, MODULE_H, MODULE_T = S["module"]   # X1: TBC against the drawing; X2: from the drawing, see variant.py

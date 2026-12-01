@@ -25,7 +25,7 @@ make -C coproc test                                  # coprocessor C core
 
 **360 degree model, every port:** open `mechanical/viewer/netscope-x1-viewer.html` (one offline file: orbit, jump to a port, X-ray, explode), or watch `mechanical/renders/turntable_360.mp4`. Five openings, all on the two ends; none on the sides. See `docs/12-mechanical.md`.
 
-**X2 concept (7 inch display, thinner body, VFL port):** `mechanical/viewer/netscope-x2-viewer.html`, `mechanical/renders/x2/`. A mechanical concept on the X1's electronics; nothing built, the VFL not designed. See `docs/16-netscope-x2.md`.
+**X2 concept (8 inch display, thinner body, VFL port):** `mechanical/viewer/netscope-x2-viewer.html`, `mechanical/renders/x2/`. A mechanical concept on the X1's electronics; nothing built, the VFL not designed. See `docs/16-netscope-x2.md`.
 
 ![Ports](mechanical/renders/45_port_sheet.png)
 

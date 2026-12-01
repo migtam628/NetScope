@@ -57,7 +57,7 @@ Regenerate: `python demo/capture_screens.py` (the UI on the display), `python me
 
 ## X2 variant (added 2026-11-30)
 
-The same scripts build the X2 concept (7 inch display, 138.5 x 258 x 30 mm, flat pouch pack, VFL port and key) when run with `NETSCOPE_VARIANT=x2`; its outputs go to `mechanical/out/x2/` and `mechanical/renders/x2/`, and its viewer is `mechanical/viewer/netscope-x2-viewer.html`. The X1 outputs above are unchanged. Everything about the X2, including what it forces on the electronics and what has not been designed, is in `docs/16-netscope-x2.md`.
+The same scripts build the X2 concept (8 inch display, 138.5 x 263 x 31 mm, flat pouch pack, VFL port and key) when run with `NETSCOPE_VARIANT=x2`; its outputs go to `mechanical/out/x2/` and `mechanical/renders/x2/`, and its viewer is `mechanical/viewer/netscope-x2-viewer.html`. The X1 outputs above are unchanged. Everything about the X2, including what it forces on the electronics and what has not been designed, is in `docs/16-netscope-x2.md`.
 
 ## Rev A concept
 

@@ -1,4 +1,4 @@
-"""Product variants of the housing model: the X1 (rev A concept) and the X2 (bigger display, thinner body).
+"""Product variants of the housing model: the X1 (rev A concept) and the X2 (8 inch display, thinner body, VFL).
 
     NETSCOPE_VARIANT=x2 python mechanical/enclosure.py     # default is x1
 
@@ -28,14 +28,17 @@ X1 = dict(
     part_height={}, extra_parts=[], vfl=False,
 )
 
-# ---- X2: 7 inch Raspberry Pi Touch Display 2 (same driver, same 720 x 1280 UI), flat pouch pack, 30 mm deep ----
-# Display figures are from the maker's product brief (RP-009106): outline 120.24 x 189.32 mm, active area
-# 86.94 x 154.56 mm.  Module thickness 6.4 mm = the drawing's 14.92 mm overall less the 8.5 mm mounting posts
-# (read off the drawing's dimension arrows, to confirm on a sample; the four posts themselves are not modelled).
+# ---- X2: 8 inch Waveshare 8-DSI-TOUCH-A (800 x 1280, DSI, 10-point touch), flat pouch pack, 31 mm deep ----
+# Display figures are from the maker's drawing (8-DSI-LCD-A-Size-20251025.pdf): cover glass 119.00 x 194.00 mm,
+# visible area 108.24 x 172.82 mm, 7.40 mm from the front of the glass to the back of the body, 11.60 mm with the
+# four rear posts (4.2 mm; the posts themselves are not modelled).  Thin borders (5.4 mm at the sides) are why this
+# panel gives a much bigger screen in about the same width as a 7 inch Raspberry Pi panel would need.
+# H is 263 so that the LED row clears the module (194 mm tall) the way it does on the other sizes; D is 31 because
+# the module body is 7.4 mm and the jack stack was only 0.3 mm inside 30 mm with a 6.4 mm module.
 X2 = dict(
     name="x2", label="NetScope X2",
-    W=138.5, H=258.0, D=30.0, Z_SPLIT=2.6,
-    display_in=7, active=(86.94, 154.56), module=(120.24, 189.32, 6.4),
+    W=138.5, H=263.0, D=31.0, Z_SPLIT=2.6,
+    display_in=8, active=(108.24, 172.82), module=(119.0, 194.0, 7.4),
     battery="pouch", battery_text="Battery door (2 pouch cells)",
     pack=dict(n=2, w=44.0, l=94.0, t=9.5, gap=2.0),           # envelope only: no cell chosen
     door=(98.0, 100.0, -19.0), rib_dx=7.0,
@@ -50,13 +53,15 @@ X2 = dict(
 )
 
 X2_OPEN = [
-    "Battery: the 21700 cells (21.6 mm) cannot go in a 30 mm body; a flat pouch pack is modelled instead. "
-    "No cell chosen, capacity and runtime not calculated. The power budget (docs/06) assumes the 5 inch display's estimated 1.0 W; the maker's brief gives no current figure for either size, so it is not redone.",
+    "Battery: the 21700 cells (21.6 mm) cannot go in a 31 mm body; a flat pouch pack is modelled instead. "
+    "No cell chosen, capacity and runtime not calculated. The power budget (docs/06) assumes the 5 inch display's estimated 1.0 W; no current figure was found for the 8 inch panel (the maker's page gives none), so it is not redone.",
     "R20, the PoE load resistor bank: 19 mm tall on the X1, 13 mm envelope assumed here. Not designed.",
     "Key switches: 9.5 mm on the X1, 7.5 mm assumed (a lower switch of the same family).",
     "VFL: a visible-laser output on the top end. Module, class, driver, arming and emission indicator are not designed; "
     "laser safety classification and labelling still have to be done.",
-    "Display: module thickness read from the maker's drawing, the four 8.5 mm mounting posts on its back are not modelled.",
+    "Display: a different maker and driver from the X1 (Waveshare, not Raspberry Pi), 800 x 1280 instead of 720 x 1280: the DSI connector and cable, "
+    "lane count, 5 V supply and backlight current, touch IC (GT9271 on I2C) and the CM5 display overlay are not designed or checked, "
+    "and the touch UI has only been reflowed in screenshots. The four 4.2 mm rear posts are not modelled.",
 ]
 
 SPECS = {"x1": X1, "x2": X2}
