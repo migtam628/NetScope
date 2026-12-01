@@ -22,7 +22,7 @@ VARIANTS = {
     # the X0 has no display, so its viewer carries no screen captures; the VFL is on the bottom end beside USB-C
     "x0": dict(viewer=MECH / "viewer" / "netscope-x0-viewer.html", glb=MECH / "out" / "x0" / "netscope_x0_assembled.glb",
                keys=["A", "SD", "B", "C", "USB", "VFL"], top=4, label="NetScope X0", screens=False,
-               spec="108 &times; 164 &times; 30 mm &middot; no screen: used from a phone"),
+               spec="108 &times; 158 &times; 34 mm &middot; no screen: used from a phone"),
 }
 
 

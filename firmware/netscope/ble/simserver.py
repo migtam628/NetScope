@@ -13,7 +13,7 @@ pairing in the phone's operating system, range, dropouts).  The app says "simula
 connected to this.  Every measurement in it comes from the simulator.
 
 The /sim/* endpoints stand in for what a person does to the real unit: reading the label and holding the
-Test key.  They have no authentication and are for loopback use only.
+button for 6 seconds.  They have no authentication and are for loopback use only.
 """
 from __future__ import annotations
 
@@ -64,7 +64,7 @@ class SimUnit:
     def pairing(self) -> bool:
         return self.clock() < self.pairing_until
 
-    def hold_test_key(self) -> None:
+    def hold_button(self) -> None:
         self.pairing_until = self.clock() + PAIRING_WINDOW_S
 
     @property
@@ -116,7 +116,7 @@ def make_sim_app(unit: SimUnit, app_dir: Path = APP_DIR) -> web.Application:
         return jr(dict(payload=unit.label, unit_id=unit.unit_id))
 
     async def sim_hold(_):
-        unit.hold_test_key()
+        unit.hold_button()
         return jr(dict(pairing=True, seconds=PAIRING_WINDOW_S))
 
     async def sim_event(req):
@@ -175,7 +175,7 @@ def make_sim_app(unit: SimUnit, app_dir: Path = APP_DIR) -> web.Application:
         return ws
 
     app.add_routes([web.get("/sim/info", sim_info), web.get("/sim/label", sim_label),
-                    web.post("/sim/test-key", sim_hold), web.post("/sim/event", sim_event),
+                    web.post("/sim/button-hold", sim_hold), web.post("/sim/event", sim_event),
                     web.get("/ble", ble)])
     async def index(_):
         raise web.HTTPFound("/index.html")
@@ -200,7 +200,7 @@ def main(argv=None) -> int:
     unit = SimUnit(a.scenario, bytes.fromhex(a.secret) if a.secret else None)
     print(f"Simulated NetScope X0 (no Bluetooth: frames go over a WebSocket)\n"
           f"  open   http://{a.host}:{a.port}/\n  label  {unit.label}\n"
-          f"  To pair: click 'Hold Test key' in the app's simulator panel, then enter the label code.")
+          f"  To pair: click 'Hold button 6 s' in the app's simulator panel, then enter the label code.")
     web.run_app(make_sim_app(unit, app_dir), host=a.host, port=a.port, print=None)
     return 0
 

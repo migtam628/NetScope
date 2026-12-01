@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""NetScope X1 / X2 / X0 enclosure - parametric CadQuery source (rev A concept).
+"""NetScope X1 / X2 / X0 enclosure - parametric CadQuery source (concept; the X0 is at rev B).
 
     python mechanical/enclosure.py                       # X1: writes mechanical/out/
     NETSCOPE_VARIANT=x2 python mechanical/enclosure.py   # X2: writes mechanical/out/x2/
@@ -46,7 +46,7 @@ MODULE_W, MODULE_H, MODULE_T = S["module"]   # X1: TBC against the drawing; X2: 
 DISPLAY_Y = H / 2 - 4.25 - MODULE_H / 2      # display module 4.25 mm below the top end (30.0 on the X1)
 HAS_DISPLAY = S["display_in"] > 0            # the X0 has none: a label recess takes the place of the window
 FRONT_GAP = S.get("front_gap", 2.0)           # space between the display (or the front wall) and the boards
-MAIN_CY, LOWER_CY = H / 2 - 53.0, -H / 2 + 33.0   # board centres: main board under the top end, keypad board above the bottom end
+MAIN_CY, LOWER_CY = H / 2 - 53.0, -H / 2 + S.get("lower_off", 33.0)   # board centres: main board under the top end, keypad (X0: button) board above the bottom end
 WINDOW_MARGIN = 1.0
 BEZEL_W, BEZEL_H_PROUD = 5.0, 1.5   # raised lip that takes the hit instead of the glass
 
@@ -55,12 +55,9 @@ KEY_D = 11.0                        # hole diameter: gloved-finger target
 DPAD_C, DPAD_PITCH = (-22.0, LOWER_CY - 3.0), 13.5
 RIGHT_KEYS = [(24.0, LOWER_CY + 11.0), (24.0, LOWER_CY - 4.0), (24.0, LOWER_CY - 19.0)]   # Back, Home, Fn
 EXTRA_KEYS = [(x, LOWER_CY + y) for _, (_, _, x, y, *_r) in S["extra_parts"]]            # X2: the VFL key
-if S.get("keys"):                                                                          # X0: the few keys it keeps
-    KEY_HOLES = [(x, LOWER_CY + y) for _, x, y in S["keys"]]
-else:
-    KEY_HOLES = [(DPAD_C[0], DPAD_C[1]),
-                 (DPAD_C[0] + DPAD_PITCH, DPAD_C[1]), (DPAD_C[0] - DPAD_PITCH, DPAD_C[1]),
-                 (DPAD_C[0], DPAD_C[1] + DPAD_PITCH), (DPAD_C[0], DPAD_C[1] - DPAD_PITCH)] + RIGHT_KEYS + EXTRA_KEYS
+KEY_HOLES = [(DPAD_C[0], DPAD_C[1]),
+             (DPAD_C[0] + DPAD_PITCH, DPAD_C[1]), (DPAD_C[0] - DPAD_PITCH, DPAD_C[1]),
+             (DPAD_C[0], DPAD_C[1] + DPAD_PITCH), (DPAD_C[0], DPAD_C[1] - DPAD_PITCH)] + RIGHT_KEYS + EXTRA_KEYS
 SW_H = S["sw_h"]                    # key switch body height
 CASE_SCREW_L = S["case_screw_l"]
 
@@ -69,9 +66,23 @@ RJ45_W, RJ45_H = 16.6, 14.0           # opening; jack positions come from the fl
 SFP_W, SFP_H = 15.1, 10.4             # opening for the SFP+ cage mouth
 USBC_W, USBC_H = 9.6, 3.9
 
-# ---- battery: X1 1S3P 21700; X2 two flat pouch cells (envelope, no cell chosen) --------------------------
+# ---- X0 front panel: one button with a ring of 12 light segments, four lights, a four-segment gauge, a buzzer ------
+FRONT_BOARD = S.get("front_board")
+if FRONT_BOARD:
+    _fx = lambda p: (p[0], LOWER_CY + p[1])
+    BUTTON_XY, RING_R = _fx(FRONT_BOARD["button"]), FRONT_BOARD["ring_r"]
+    BUTTON_D = 14.8                                  # opening for a 14 mm cap
+    RING_SLOT = (4.4, 3.2)                           # one ring segment: tangential x radial; the 1.4 mm bridges between them keep the wall in one piece
+    LIGHTS_XY = [_fx(p) for p in FRONT_BOARD["lights"]]
+    LIGHT_D = 2.5
+    GAUGE_XY = [_fx(p) for p in FRONT_BOARD["gauge"]]
+    GAUGE_SLOT = (5.5, 2.4)
+    BUZZER_XY = _fx(FRONT_BOARD["buzzer"])
+
+# ---- battery: X1 1S3P 21700; X2 two flat pouch cells (envelope, no cell chosen); X0 1S2P 21700 across the width ------
 CELL_D, CELL_L = 21.6, 71.0
 PACK = S.get("pack")
+CYL = S.get("cyl")
 (DOOR_W, DOOR_H, DOOR_Y), DOOR_GAP = S["door"], 0.3
 DOOR_X = S.get("door_x", 0.0)                 # the X0's door is off centre: the VFL tube takes the other side
 BATTERY_TEXT = S["battery_text"]
@@ -79,7 +90,7 @@ RIB_DX = S["rib_dx"]
 
 PCB_T = 1.6                          # board outlines and parts come from hardware/pcb/floorplan.yaml
 LED_Y = LOWER_CY + 25.0             # status LEDs sit between the display and the keys
-VENT_XY = (37.5, LOWER_CY - 4.0)    # buzzer is on the front of the lower board
+VENT_XY = BUZZER_XY if FRONT_BOARD else (37.5, LOWER_CY - 4.0)   # buzzer is on the front of the lower board
 POST_R = 3.0
 LABEL_RECESS_SIZE, LABEL_RECESS_DEPTH = (46.0, 40.0), 0.4   # X0: where the display would be
 LABEL_RECESS_XY = (0.0, MAIN_CY + 14.0)
@@ -110,6 +121,9 @@ VFL_TUBE_D, VFL_TUBE_L = 9.0, 30.0  # adapter and laser module behind the openin
 
 def _apply_variant(fp: dict) -> None:
     """Move the two boards to this product's length and apply the X2's part changes (all of this is a no-op on the X1)."""
+    if S.get("front_board"):                                # X0: the keypad board is replaced by the button board
+        fb = S["front_board"]
+        fp["boards"]["lower"] = dict(title=fb["title"], size=list(fb["size"]), place=[list(i) for i in fb["place"]])
     fp["boards"]["main"]["centre_in_enclosure"] = [0, MAIN_CY]
     fp["boards"]["lower"]["centre_in_enclosure"] = [0, LOWER_CY]
     for board in fp["boards"].values():
@@ -120,10 +134,6 @@ def _apply_variant(fp: dict) -> None:
         fp["boards"][board]["place"].append(list(item))
     for board, refs in S.get("unfit", {}).items():          # X0: the display connectors are not fitted
         fp["boards"][board]["place"] = [i for i in fp["boards"][board]["place"] if i[0] not in refs]
-    if S.get("keys"):                                       # X0: only the keys it keeps, and Power
-        keep = {(x, y) for _, x, y in S["keys"]} | {(38.0, 18.0)}
-        fp["boards"]["lower"]["place"] = [i for i in fp["boards"]["lower"]["place"]
-                                          if i[0] != "SW1" or (i[2], i[3]) in keep]
 
 
 _apply_variant(FLOORPLAN)
@@ -161,16 +171,27 @@ def front_shell() -> cq.Workplane:
         f = f.cut(cq.Workplane("XY").workplane(offset=Z_FRONT - LABEL_RECESS_DEPTH)
                   .center(*LABEL_RECESS_XY).rect(*LABEL_RECESS_SIZE).extrude(LABEL_RECESS_DEPTH + 1)
                   .edges("|Z").fillet(2.0))
-    holes = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).pushPoints(KEY_HOLES)
-             .circle(KEY_D / 2).extrude(WALL + 2))
-    f = f.cut(holes)
-    f = f.cut(cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).center(*POWER_KEY)
-              .circle(3.5).extrude(WALL + 2))
-    # status LED light-pipe holes between the display and the keys
-    leds = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1)
-            .pushPoints([(x, LED_Y) for x in (-12, -4, 4, 12)]).circle(1.25)
-            .extrude(WALL + 2))
-    f = f.cut(leds)
+    if FRONT_BOARD:                                        # X0: one button, a ring of 12 light segments, four lights, a four-segment gauge
+        z0 = Z_FRONT - WALL - 1
+        f = f.cut(cq.Workplane("XY").workplane(offset=z0).center(*BUTTON_XY).circle(BUTTON_D / 2).extrude(WALL + 2))
+        for k in range(12):
+            slot = (cq.Workplane("XY").workplane(offset=z0).rect(RING_SLOT[1], RING_SLOT[0]).extrude(WALL + 2).edges("|Z").fillet(1.0)
+                    .translate((RING_R, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 30.0 * k).translate((*BUTTON_XY, 0)))
+            f = f.cut(slot)
+        f = f.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(LIGHTS_XY).circle(LIGHT_D / 2).extrude(WALL + 2))
+        f = f.cut(cq.Workplane("XY").workplane(offset=z0).pushPoints(GAUGE_XY).rect(*GAUGE_SLOT).extrude(WALL + 2)
+                  .edges("|Z").fillet(0.9))
+    else:
+        holes = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).pushPoints(KEY_HOLES)
+                 .circle(KEY_D / 2).extrude(WALL + 2))
+        f = f.cut(holes)
+        f = f.cut(cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1).center(*POWER_KEY)
+                  .circle(3.5).extrude(WALL + 2))
+        # status LED light-pipe holes between the display and the keys
+        leds = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1)
+                .pushPoints([(x, LED_Y) for x in (-12, -4, 4, 12)]).circle(1.25)
+                .extrude(WALL + 2))
+        f = f.cut(leds)
     # buzzer vents over the buzzer on the lower board
     vents = (cq.Workplane("XY").workplane(offset=Z_FRONT - WALL - 1)
              .pushPoints([(VENT_XY[0] + dx, VENT_XY[1] + dy) for dx in (-3, 0, 3) for dy in (-3, 0, 3)])
@@ -312,6 +333,14 @@ def pack_cells() -> list[tuple[float, float, float, float, float, float]]:
     return [((i - (n - 1) / 2) * (w + PACK["gap"]) + PACK.get("cx", 0.0), DOOR_Y, z, w, PACK["l"], PACK["t"]) for i in range(n)]
 
 
+def cyl_cells() -> list[tuple[float, float, float]]:
+    """X0 21700 cells as (centre x, centre y, centre z): axis along X, side by side in Y, flat against the rear wall.
+    Same z as the X1's cells; the pair is centred on the door."""
+    z = Z_BACK + WALL + 0.6 + CELL_D / 2
+    n, pitch = CYL["n"], CELL_D + CYL["gap"]
+    return [(CYL["cx"], DOOR_Y + (i - (n - 1) / 2) * pitch, z) for i in range(n)]
+
+
 def vfl_seg(r: float, a: float, b: float) -> cq.Solid:
     """A cylinder on the VFL axis from a to b mm in from the end face (which is 0.4 mm inside the outer wall)."""
     y_end = VFL_SIGN * (H / 2 - 0.4)
@@ -327,7 +356,11 @@ def vfl_module() -> cq.Workplane:
 def references() -> dict[str, cq.Workplane]:
     """Keep-out volumes of bought-in modules and the two board assemblies."""
     cells = cq.Workplane("XY")
-    if PACK is None:                                  # X1: three 21700 cells
+    if CYL is not None:                               # X0: two 21700 cells across the width
+        for x, y, z in cyl_cells():
+            cells = cells.union(cq.Workplane("YZ").circle(CELL_D / 2).extrude(CELL_L)
+                                .translate((x - CELL_L / 2, y, z)))
+    elif PACK is None:                                # X1: three 21700 cells
         z_cells = Z_BACK + WALL + 0.6 + CELL_D / 2
         for i in (-1, 0, 1):
             cells = cells.union(cq.Workplane("XZ").circle(CELL_D / 2).extrude(CELL_L)
@@ -406,10 +439,14 @@ def main() -> int:
                 v = 0.0
             ok &= v < 1.0
             report.append(f"| {a} | {b} | {v:.1f}{'' if v < 1.0 else ' **CLASH**'} |")
-    jacks = WALL + MODULE_T + FRONT_GAP + PCB_T + 0.6 + RJ45_BODY_H + 0.6 + WALL
-    report += ["", "## Depth stack behind the main board (the tallest board part is the RJ45 jack)", "",
+    back = [(i[0], i[6]) for i in FLOORPLAN["boards"]["main"]["place"] if i[1] == "B" and "hole" not in i[7:]]
+    tall_ref, tall_h = max(back, key=lambda t: t[1])       # the tallest part on the back of the main board (R20 on the X1 and X0, the RJ45 jacks on the X2)
+    tall_name, tall_txt = (("the RJ45 jack", "jack") if tall_ref in ("J10", "J11")
+                           else ("R20, the PoE load resistor bank", tall_ref))
+    jacks = WALL + MODULE_T + FRONT_GAP + PCB_T + 0.6 + tall_h + 0.6 + WALL
+    report += ["", f"## Depth stack behind the main board (the tallest board part is {tall_name})", "",
                f"front wall {WALL} + display {MODULE_T} + gap {FRONT_GAP} + PCB {PCB_T} + clearance 0.6 "
-               f"+ jack {RJ45_BODY_H} + clearance 0.6 + rear wall {WALL} = **{jacks:.1f} mm** "
+               f"+ {tall_txt} {tall_h} + clearance 0.6 + rear wall {WALL} = **{jacks:.1f} mm** "
                f"against {D:.1f} mm outside depth "
                f"({'fits' if jacks <= D else 'DOES NOT FIT'}, {D - jacks:+.1f} mm).", ""]
     ok &= jacks <= D
@@ -431,9 +468,15 @@ def main() -> int:
                f"({'fits' if stack <= D else 'DOES NOT FIT'}, {D - stack:+.1f} mm).", ""]
     ok &= stack <= D
     kp = (Z_FRONT - WALL) - (Z_PCB + PCB_T / 2)
-    report += ["## Keypad cavity", "",
-               f"Between the keypad board and the inside of the front wall: {kp:.1f} mm; key switches {SW_H} mm "
-               f"({'fits' if SW_H < kp else 'DOES NOT FIT'}, {kp - SW_H:+.1f} mm).", ""]
+    if FRONT_BOARD:
+        report += ["## Button cavity", "",
+                   f"Between the button board and the inside of the front wall: {kp:.1f} mm; button switch {SW_H} mm, buzzer "
+                   f"{next(i[6] for i in FRONT_BOARD['place'] if i[0] == 'BZ1')} mm "
+                   f"({'fits' if SW_H < kp else 'DOES NOT FIT'}, {kp - SW_H:+.1f} mm).", ""]
+    else:
+        report += ["## Keypad cavity", "",
+                   f"Between the keypad board and the inside of the front wall: {kp:.1f} mm; key switches {SW_H} mm "
+                   f"({'fits' if SW_H < kp else 'DOES NOT FIT'}, {kp - SW_H:+.1f} mm).", ""]
     ok &= SW_H < kp
 
     compound = cq.Workplane("XY").add(asm.toCompound())

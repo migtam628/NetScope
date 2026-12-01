@@ -117,7 +117,7 @@ aad    = "NS1" || direction || counter
 
 ## Pairing a new phone
 
-1. The technician **holds the Test key for 3 seconds**. The status LED blinks for **2 minutes** and INFO reports `"pairing": true`. This is the physical gate: nobody can add a phone without touching the unit.
+1. The technician **holds the unit's button for 6 seconds** (the unit has to be on; a 3 second hold would switch it off). The light ring breathes blue and the BT light blinks fast for **2 minutes**, and INFO reports `"pairing": true`. This is the physical gate: nobody can add a phone without touching the unit.
 2. The app scans the QR code on the unit's label. It holds the *provisioning secret* (16 bytes) and the unit id.
 3. The app connects in **pairing mode** using that secret. A pairing connection may do **one thing**, `POST /ble/enroll {"label": "..."}`. Everything else answers 403.
 4. The unit makes a random 16-byte secret and a random non-zero 32-bit `phone_id`, stores them, and returns them in the reply. The app keeps them in the phone's secure storage (Keychain on iOS, Keystore on Android).
@@ -148,7 +148,7 @@ On any error the unit sends an ERROR frame, then hangs up. The phone reconnects.
 
 ## What this protects against, and what it does not
 
-**Does:** reading or changing traffic by someone in range (every message is authenticated and encrypted); replaying a recording; a stranger with a photo of the label (needs the Test key held on the unit to enrol); a lost phone (revoke it); guessing (128-bit secrets, lock-out after 3 failures); a fake unit (it cannot make a message the phone will accept without the secret).
+**Does:** reading or changing traffic by someone in range (every message is authenticated and encrypted); replaying a recording; a stranger with a photo of the label (needs the button held on the unit to enrol); a lost phone (revoke it); guessing (128-bit secrets, lock-out after 3 failures); a fake unit (it cannot make a message the phone will accept without the secret).
 
 **Does not:**
 * **Forward secrecy.** The keys come from long-lived secrets. If a phone's secret leaks, an eavesdropper who recorded earlier sessions can read them.
@@ -169,7 +169,7 @@ On any error the unit sends an ERROR frame, then hangs up. The phone reconnects.
 2. Advertise the service UUID with the name `NetScope-XXXX`; allow one connection.
 3. On a write to RX call `Peripheral.on_write(data)`. Pass the ATT MTU to `Peripheral(att_mtu=...)` after it is negotiated, and call `on_connect` / `on_disconnect` with the link's events.
 4. Give `Peripheral` a `notify` function that sends one frame on TX, and an `executor` so slow requests do not block the radio thread.
-5. Provide `pairing_mode()` (true for 2 minutes after the Test key is held for 3 seconds), the unit id and a `JsonSecretStore` in a private location.
+5. Provide `pairing_mode()` (true for 2 minutes after the button is held for 6 seconds), the unit id and a `JsonSecretStore` in a private location.
 
 None of that is written or tested. On a phone, the app has the matching three jobs: scan for the service, negotiate the MTU, and give `Central.feed()` every notification.
 

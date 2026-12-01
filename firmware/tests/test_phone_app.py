@@ -160,7 +160,7 @@ def test_pairing_then_using_the_real_ui_over_the_protocol(built_app, page):
         page.click("#add")
         page.click("#readlabel")
         shot(page, "2_pair")
-        page.click("#pair")                                           # the Test key has not been held
+        page.click("#pair")                                           # the button has not been held
         page.wait_for_selector("#error")
         assert "not accepting new phones" in page.inner_text("#error")
         assert unit.store.phones == {}
@@ -273,7 +273,7 @@ def test_the_phones_list_and_removing_this_phone(built_app, page):
         text = page.inner_text("#sheet")
         assert "Another phone" in text and "this phone" in text
         shot(page, "8_phones")
-        page.locator("#sheet button[data-id]").first.click()            # remove one of them
+        page.locator("#sheet .card", has_text="Another phone").locator("button[data-id]").click()   # remove the other phone (the list order follows random phone ids)
         page.wait_for_function("document.querySelectorAll('#sheet .card').length === 1")
         assert len(unit.store.phones) == 1
         page.click("#sheet >> text=Close")

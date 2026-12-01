@@ -7,7 +7,7 @@ The app is how an X0 (no screen) is used, and it works with the X1 and X2 as wel
 ## What a technician sees
 
 1. **Your units**: the list of units this phone has paired with.
-2. **Add a unit**: read the QR code on the label (or type the code printed under it), hold the unit's **Test** key for 3 seconds so it opens its two-minute pairing window, choose the unit in the phone's own Bluetooth chooser. The phone enrols and keeps its own secret; the label's secret is only used for that one step.
+2. **Add a unit**: read the QR code on the label (or type the code printed under it), hold the unit's button for 6 seconds so it opens its two-minute pairing window (the ring breathes blue), choose the unit in the phone's own Bluetooth chooser. The phone enrols and keeps its own secret; the label's secret is only used for that one step.
 3. **Connect**: the same screens as the X1's touch screen (Auto Diagnose, Port Check, Cable Test, Fiber, Speed Test, Reports and the rest), at the phone's size.
 4. **Reports**: PDF, CSV and JSON exports are saved through the phone's share sheet (native build) or downloaded (web).
 5. **Unit menu**: the phones paired with this unit, removing this phone, forgetting the unit.

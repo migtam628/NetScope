@@ -1,6 +1,6 @@
 // The code on a unit's label (shown as a QR code and as text): `NS1:<unit id>:<32 hex characters>`.
 // The 32 hex characters are the unit's provisioning secret.  It lets a phone ask to be enrolled while the
-// technician holds the unit's Test key; it does not open a normal connection.
+// technician holds the unit's button for 6 seconds; it does not open a normal connection.
 import { unhex } from "./ble/protocol.js";
 
 export function parseLabel(text) {

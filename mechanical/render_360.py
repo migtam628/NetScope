@@ -64,15 +64,16 @@ def features() -> list[dict]:
     """Front and back controls, for the labelled front and back views (world positions, head-on shots).
     `short` and `node` are for the 3D viewer (its label text and the part the label moves with)."""
     zf, zb = E.Z_FRONT, E.Z_BACK
-    if not E.HAS_DISPLAY:                             # X0: nothing on the front but a label, two keys, power, four LEDs and a vent
-        (tx, ty), (vx, vy) = E.KEY_HOLES
+    if not E.HAS_DISPLAY:                             # X0: a label, one button inside a ring of lights, four lights, a gauge and a buzzer vent
+        bx, by = E.BUTTON_XY
+        lx, ly = sum(p[0] for p in E.LIGHTS_XY) / 4, E.LIGHTS_XY[0][1]
+        gx, gy = sum(p[0] for p in E.GAUGE_XY) / 4, E.GAUGE_XY[0][1]
         f = [
             dict(text="Label: name, serial, pairing QR", short="Label", at=(E.LABEL_RECESS_XY[0], E.LABEL_RECESS_XY[1], zf), out=(-OUT_X, E.LABEL_RECESS_XY[1]), face="front"),
-            dict(text="Status LEDs x4", short="LEDs", at=(-12, E.LED_Y, zf), out=(-OUT_X, E.LED_Y), face="front"),
-            dict(text="Test key", short="Test key", at=(tx, ty, zf), out=(-OUT_X, ty), face="front"),
-            dict(text="Power key", short="Power", at=(E.POWER_KEY[0], E.POWER_KEY[1], zf), out=(OUT_X, E.POWER_KEY[1] + 14), face="front"),
-            dict(text="Buzzer vent", short="Buzzer", at=(E.VENT_XY[0], E.VENT_XY[1], zf), out=(OUT_X, E.VENT_XY[1] + 10), face="front"),
-            dict(text="VFL key", short="VFL key", at=(vx, vy, zf), out=(OUT_X, vy - 8), face="front"),
+            dict(text="Button with 12-segment light ring", short="Button + ring", at=(bx, by, zf), out=(-OUT_X, by), face="front", node="key_buttons"),
+            dict(text="Status lights x4: Bluetooth, link, PoE, VFL", short="Lights", at=(lx, ly, zf), out=(OUT_X, ly + 6), face="front"),
+            dict(text="Battery gauge x4", short="Gauge", at=(gx, gy, zf), out=(OUT_X, gy - 2), face="front"),
+            dict(text="Buzzer vent", short="Buzzer", at=(E.VENT_XY[0], E.VENT_XY[1], zf), out=(OUT_X, E.VENT_XY[1] - 6), face="front"),
             dict(text=E.BATTERY_TEXT, short="Battery door", at=(E.DOOR_X, E.DOOR_Y, zb), out=(-OUT_X, E.DOOR_Y), face="back", node="battery_door"),
             dict(text="Case screws M2.5 x6", short="Case screws", at=(E.BOSS_XY[3][0], E.BOSS_XY[3][1], zb), out=(OUT_X, E.BOSS_XY[3][1]), face="back", node="case_screws"),
             dict(text="Lanyard hole", short="Lanyard hole", at=(-E.W / 2 + 9.5, E.H / 2 - 9.5, zb), out=(-OUT_X, E.H / 2 - 9.5), face="back", node="rear_shell"),
@@ -310,7 +311,7 @@ def fonts():
         f = ImageFont.load_default(); return f, f, f
 
 
-NOTE = "Envelope model from the design CAD, boards not laid out. Not a photograph. Screen: real UI, simulated data."
+NOTE = ("Envelope model from the design CAD, boards not laid out. Not a photograph." + (" Screen: real UI, simulated data." if E.HAS_DISPLAY else ""))
 
 
 def box(x0, x1, y0, y1, z0, z1):

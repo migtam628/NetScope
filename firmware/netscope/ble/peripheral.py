@@ -11,8 +11,8 @@ are answered here: enrolling a phone (only in pairing mode), listing phones, and
 Who may connect
 ---------------
 Every unit has a *provisioning secret* (16 bytes, printed as a QR code on its label).  A new phone
-connects in pairing mode, which works only while the technician holds the Test key (the unit's physical
-gate), authenticates with that secret, and may do exactly one thing: enroll.  Enrolling gives the phone
+connects in pairing mode, which works only while the technician holds the unit's button for 6 seconds (the
+unit's physical gate), authenticates with that secret, and may do exactly one thing: enroll.  Enrolling gives the phone
 its own random secret, which it keeps and uses for every later connection.  A phone can be revoked
 without touching the others, and a photo of the label is not enough to connect.
 """
@@ -213,7 +213,7 @@ class Peripheral:
         if h.version != P.VERSION:
             raise P.ProtocolError(P.ERR_VERSION, f"this unit speaks version {P.VERSION}")
         if h.mode == P.MODE_PAIRING and not self.pairing_mode():
-            raise P.ProtocolError(P.ERR_NOT_PAIRING, "hold the Test key for 3 seconds")
+            raise P.ProtocolError(P.ERR_NOT_PAIRING, "hold the button for 6 seconds")
         if h.mode not in (P.MODE_NORMAL, P.MODE_PAIRING):
             raise P.ProtocolError(P.ERR_PROTOCOL, "unknown mode")
         mtu = min(h.max_mtu, self._transport_mtu, P.MAX_ATT_MTU)

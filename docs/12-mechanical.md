@@ -61,7 +61,7 @@ The same scripts build the X2 concept (8 inch display, 138.5 x 263 x 31 mm, flat
 
 ## X0 variant (added 2026-12-01)
 
-`NETSCOPE_VARIANT=x0` builds the no-screen concept (108 x 164 x 30 mm, two flat pouch cells, Test / VFL / Power keys, VFL on the bottom end beside USB-C, a label recess where the display would be); outputs go to `mechanical/out/x0/` and `mechanical/renders/x0/`, and its viewer is `mechanical/viewer/netscope-x0-viewer.html`. The X1 and X2 outputs are unchanged (their STL files are byte-identical before and after the change). Everything about the X0, including what is not established, is in `docs/19-netscope-x0.md`; it is used from the phone app (`docs/18-phone-app.md`).
+`NETSCOPE_VARIANT=x0` builds the no-screen concept, rev B (108 x 158 x 34 mm, one button inside a 12-segment light ring, four status lights and a four-segment gauge on a new 80 x 50 mm button board, two 21700 cells across the width, VFL on the bottom end beside USB-C, a label recess where the display would be); outputs go to `mechanical/out/x0/` and `mechanical/renders/x0/`, and its viewer is `mechanical/viewer/netscope-x0-viewer.html`. The X1 and X2 outputs are unchanged (their STL files are byte-identical before and after the change). Everything about the X0, including what is not established, is in `docs/19-netscope-x0.md`; it is used from the phone app (`docs/18-phone-app.md`).
 
 ## Rev A concept
 

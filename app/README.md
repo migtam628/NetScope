@@ -25,7 +25,7 @@ cd ../firmware && pip install -e ".[dev]"
 python -m netscope.ble.simserver            # prints a URL; open it in Chrome
 ```
 
-The page connects to a simulated unit: the real protocol code, the real engine on the simulator hardware layer, a WebSocket in place of the radio. Everything it measures is modelled. The page has buttons for the two things a person does to a real unit (read the label, hold the Test key).
+The page connects to a simulated unit: the real protocol code, the real engine on the simulator hardware layer, a WebSocket in place of the radio. Everything it measures is modelled. The page has buttons for the two things a person does to a real unit (read the label, hold the button for 6 seconds).
 
 ## Make the Android and iOS projects
 

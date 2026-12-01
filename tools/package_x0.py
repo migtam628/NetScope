@@ -23,8 +23,8 @@ R0 = ROOT / "mechanical" / "renders" / "x0"
 
 README = """# NetScope X0 package
 
-A concept for a NetScope handheld with **no screen**: the X1's electronics and every one of its ports in a smaller housing, used from an
-Android or iOS phone over Bluetooth LE. **Nothing in this package is built or tested.** It is geometry, pictures, a simulator and an app that has
+A concept (rev B) for a NetScope handheld with **no screen**: the X1's main board and every one of its ports in a smaller housing, with one button,
+a ring of lights and two 21700 cells, used from an Android or iOS phone over Bluetooth LE. **Nothing in this package is built or tested.** It is geometry, pictures, a simulator and an app that has
 only run against that simulator.
 
 Open first: `1-3d-model/netscope-x0-viewer.html` (any current browser, no server, no network).
@@ -36,24 +36,28 @@ Open first: `1-3d-model/netscope-x0-viewer.html` (any current browser, no server
 | `1-3d-model/` | `netscope-x0-viewer.html` (orbit, jump to any port, X-ray, explode), the 16 s 360 degree turntable (`.mp4`, `.gif`) and the GLB models. |
 | `2-images/` | Labelled stills of the top end, bottom end, front controls and back and the one-page port sheet; `app/` holds screens of the phone app on a simulated unit. |
 | `3-cad/` | STEP, STL and 3MF per part (front shell, rear shell, battery door, bumper, boards, reference volumes), the assembly STEP, five drawings, `check_report.md`, `assembly_report.md` and `front_layout.json`. |
-| `4-docs/` | `19-netscope-x0.md` (the X0 in full, with its open items), `18-phone-app.md`, `17-ble-protocol.md`, `13-firmware.md` (Speed Test) and `12-mechanical.md`. |
+| `4-docs/` | `19-netscope-x0.md` (the X0 in full: the button, ring and light tables, the runtime arithmetic and the open items), `18-phone-app.md`, `17-ble-protocol.md`, `13-firmware.md` (Speed Test) and `12-mechanical.md`. |
 | `5-source/` | The scripts that make the CAD and the viewer, the phone app's source and the Bluetooth link's Python side, for reading. They need the rest of the repository to run. |
 
 ## The X0 in numbers
 
-Housing 108 x 164 x 30 mm (114 x 170 x 30.8 mm with the bumper): 58 % of the X1's envelope volume (531 cm3 against 916 cm3), the same width.
+Housing 108 x 158 x 34 mm (114 x 164 x 34.8 mm with the bumper): 63 % of the X1's envelope volume (580 cm3 against 916 cm3), the same width.
 Top end: A (RJ45), microSD (option), B (RJ45), C (SFP+). Bottom end: USB-C and the VFL. Front: a label recess (name, serial and the QR code the app
-scans to pair), four LEDs, Test, VFL and Power keys, a buzzer vent.
+scans to pair), one button inside a ring of 12 light segments, four status lights (Bluetooth, link, PoE, VFL), a four-segment battery gauge and a
+buzzer vent. Battery: two 21700 cells, about 36 Wh, which docs/06's method turns into about 7.8 h on its typical day: an estimate, not a measurement.
 
 ## What is and is not established
 
 - **Models** are envelope geometry from the design CAD with the boards not laid out. They are not photographs and not a tolerance study.
-  The depth margin over the RJ45 jack is 0.7 mm and over the key switches 0.5 mm.
+  The depth margin at the cells is 0.6 mm, over the button 0.5 mm, and 3.2 mm over R20 (the tallest part behind the main board).
 - **The housing is not narrower than the X1** because the 88 mm boards and the case screws beside them still need 108 mm.
-- **The boards are the X1's, unchanged,** with the display connectors and six of nine key switches not fitted. Nothing was redesigned.
-- **The battery** is a flat two-cell envelope; no cell is chosen and no runtime is calculated.
+- **The main board is the X1's,** with the display connectors not fitted. **The button board is new and not designed:** its parts are envelopes and its
+  flat-flex pin counts are the X1's.
+- **The battery:** the cells are real 21700 cells; the pack, holder, protection, fuel gauge and harness are not designed. No cell is chosen. The runtime is
+  arithmetic on estimates and leaves out an always-on radio and the ring at full brightness.
 - **The VFL is proposed, not designed** (module, laser class, driver, arming, emission indicator, laser safety).
-- **Local indication is four LEDs and a buzzer**; what each LED means is not defined.
+- **The button, ring and light patterns are a proposal.** No firmware drives them and nothing has ever been lit. The 3, 6 and 15 s button holds and the
+  forced restart are not designed, and a unit that is off cannot be woken from the phone.
 - **The Bluetooth link and the app have never touched a radio or a phone.** The link ran in memory and against the Python simulator; no Android or iOS build, no signing, no secure storage (secrets sit in the browser's local storage, and the app says so), throughput unmeasured, and the security design has had no independent review.
 - **Speed Test** (internet and LAN) runs on the unit's own Ethernet. In this package its numbers are simulated; it has not run across a real network or on the device.
 - **The cable test is continuity and wiring verification, not certification.**

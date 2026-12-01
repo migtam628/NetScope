@@ -170,8 +170,8 @@ function addUnit() {
 
   show(
     h("div", { class: "step" }, h("i", {}, "1"), h("div", {}, h("b", {}, "Open the pairing window"),
-      h("p", { class: "dim small" }, "On the unit, hold the Test key for 3 seconds until the status LED blinks. The window stays open for 2 minutes."),
-      sim ? h("button", { class: "btn", id: "hold", onclick: async () => { await fetch("/sim/test-key", { method: "POST" }); toast("Simulated: Test key held, pairing window open"); } }, "Hold Test key (simulated)") : null)),
+      h("p", { class: "dim small" }, "On the unit, hold the button for 6 seconds until the ring breathes blue. The window stays open for 2 minutes."),
+      sim ? h("button", { class: "btn", id: "hold", onclick: async () => { await fetch("/sim/button-hold", { method: "POST" }); toast("Simulated: button held 6 s, pairing window open"); } }, "Hold button 6 s (simulated)") : null)),
     h("div", { class: "step" }, h("i", {}, "2"), h("div", { style: "flex:1" }, h("b", {}, "Label code"),
       h("p", { class: "dim small" }, "Scan the QR code on the unit's label, or type the code printed under it."),
       scan, video, h("label", { for: "code" }, "Code"), code,
@@ -189,7 +189,7 @@ async function pair(transport, labelText, name) {
   try {
     const info = await link.readInfo();
     if (unitId && info.id !== unitId) throw new Error(`That is ${info.id}, but the label is for ${unitId}.`);
-    if (!info.pairing) throw new Error("The unit is not accepting new phones. Hold its Test key for 3 seconds, then try again.");
+    if (!info.pairing) throw new Error("The unit is not accepting new phones. Hold its button for 6 seconds, then try again.");
     const c = newCentral(link, transport, { secret, mode: P.MODE_PAIRING });
     await c.start();
     const res = await c.request("POST", "/ble/enroll", JSON.stringify({ label: name }));
@@ -288,7 +288,7 @@ async function phones() {
       ...list.map((p) => h("div", { class: "card" }, h("div", { class: "row" },
         h("div", { class: "grow" }, h("b", {}, p.label || "(no name)"), h("span", { class: "dim small" }, `${p.id === mine ? "this phone · " : ""}${p.created ? new Date(p.created * 1000).toLocaleDateString() : ""}`)),
         h("button", { class: "btn danger", "data-id": p.id, onclick: () => (p.id === mine ? forget() : revoke(p.id)) }, "Remove")))),
-      h("p", { class: "dim small" }, "A phone that is removed cannot connect again until it is paired with the Test key."),
+      h("p", { class: "dim small" }, "A phone that is removed cannot connect again until it is paired again (hold the unit's button for 6 seconds)."),
       h("button", { class: "btn block", onclick: closeSheet }, "Close"));
   } catch (e) { sheet(h("p", { class: "note bad" }, errMsg(e)), h("button", { class: "btn block", onclick: closeSheet }, "Close")); }
 }

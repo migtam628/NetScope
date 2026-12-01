@@ -13,7 +13,7 @@ pip install -e ".[dev]"
 python -m netscope serve                             # open http://127.0.0.1:8080/
 python -m netscope scenarios                         # 21 simulated situations
 python -m netscope --scenario dns_fail run autodiag
-pytest                                               # 423 tests
+pytest                                               # 457 tests (the phone-app ones need Node, Playwright and Chrome)
 make -C coproc test                                  # coprocessor C core
 ```
 
@@ -27,7 +27,7 @@ make -C coproc test                                  # coprocessor C core
 
 **X2 concept (8 inch display, thinner body, VFL port):** `demo/dist/netscope-x2-concept-demo.html` (open it: the device, a 3D tab, the top end, the proposed VFL), `mechanical/viewer/netscope-x2-viewer.html`, `mechanical/renders/x2/`. A mechanical concept on the X1's electronics; nothing built, the VFL not designed. See `docs/16-netscope-x2.md`.
 
-**X0 concept (no screen, used from a phone):** `mechanical/viewer/netscope-x0-viewer.html`, `mechanical/renders/x0/`, `mechanical/out/x0/`, `docs/19-netscope-x0.md`. The X1's electronics and every port in a 108 x 164 x 30 mm housing (58 % of the X1's envelope volume, the same width), with Test, VFL and Power keys, four LEDs and a label recess for pairing. `python tools/package_x0.py` zips it all. A mechanical concept: nothing built, no battery chosen, the VFL not designed, never used with a phone.
+**X0 concept, rev B (no screen, used from a phone):** `mechanical/viewer/netscope-x0-viewer.html`, `mechanical/renders/x0/`, `mechanical/out/x0/`, `docs/19-netscope-x0.md`. The X1's main board and every port in a 108 x 158 x 34 mm housing (63 % of the X1's envelope volume, the same width), with one button inside a ring of 12 light segments, four status lights, a four-segment battery gauge, a label recess for pairing, and two 21700 cells (about 36 Wh; docs/06's method gives about 7.8 h on its typical day: an estimate, not a measurement). `python tools/package_x0.py` zips it all. A mechanical concept: nothing built, the button board not designed, the lights never lit, the VFL not designed, never used with a phone.
 
 **Phone app (concept):** `app/` and `docs/18-phone-app.md`; the Bluetooth link it uses is `docs/17-ble-protocol.md`. Run it against a simulated unit with `python -m netscope.ble.simserver` (after `node app/build.mjs`). Not run on a phone or over a radio.
 

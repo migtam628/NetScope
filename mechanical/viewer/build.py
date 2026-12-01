@@ -67,8 +67,9 @@ VARIANT_NOTE = {"x1": "",
                       "its 8 inch panel (a different maker from the X1's) is not checked against the electronics, the VFL is proposed, "
                       "and the screen shows the X1's UI widened to 800 px (there is no VFL screen yet). See docs/16.",
                 "x0": " The X0 is a concept derived from the X1 and X2 electronics, with no display: it is used from a phone over Bluetooth LE, "
-                      "which has not been tested on any phone. Its battery pack, key switches and one resistor bank are placeholders, "
-                      "the VFL is proposed (bottom end, beside USB-C), and the lower board is the X1's, with unfitted switch positions. See docs/19."}
+                      "which has not been tested on any phone. Its button board is a new board that has not been designed (the parts shown are envelopes), "
+                      "the battery pack around its two 21700 cells is not designed, the VFL is proposed (bottom end, beside USB-C), "
+                      "and nothing has ever been lit: the ring and light patterns are a proposal. See docs/19."}
 
 SCREEN_LIST = [
     ("home", "Home", "Home screen. Simulated data."),

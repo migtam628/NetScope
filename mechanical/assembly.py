@@ -9,8 +9,9 @@ Everything here is built from the same source as the housing: the shells,
 bumper and door come from enclosure.py, the boards from
 hardware/pcb/floorplan.yaml (one solid per placed part, so each can be picked
 out and hidden in a CAD viewer).  Added on top of that: key buttons, the
-display with its active area, three cells, case and board screws, heat-set
-inserts.
+display with its active area (X0: the button, ring and cells instead), three
+cells (X1; X2 two pouch cells, X0 two 21700 cells), case and board screws,
+heat-set inserts.
 
 WHAT THIS IS: envelope geometry for fit, stack-up and review.  Part bodies
 are boxes of the floorplan's size and height, not the makers' STEP models, and
@@ -80,9 +81,9 @@ def part_colour(ref: str) -> tuple:
         return (0.34, 0.34, 0.38)
     if ref.startswith("Y"):
         return METAL
-    if ref == "SW1":
+    if ref in ("SW1", "SW2"):
         return (0.17, 0.18, 0.21)
-    if ref == "LED1":
+    if ref in ("LED1", "LED2", "LED3"):
         return (0.95, 0.95, 0.85)
     if ref == "PS1":
         return (0.10, 0.10, 0.13)
@@ -137,7 +138,27 @@ def display_items() -> list[Item]:
             Item("display_active_area", "display", glass.val(), (0.05, 0.10, 0.20))]
 
 
+def button_items() -> list[Item]:
+    """X0: the one button (cap and flange on the switch) and the ring's twelve light-guide segments."""
+    x, y = E.BUTTON_XY
+    z_top = E.Z_PCB + E.PCB_T / 2 + E.SW_H            # top of the switch
+    z_in, z_out = E.Z_FRONT - E.WALL, E.Z_FRONT - 0.6  # inside face of the front wall, cap top
+    cap = (cq.Workplane("XY").add(cyl(x, y, z_top, z_in, 17.6))
+           .union(cq.Workplane("XY").add(cyl(x, y, z_in, z_out, 14.0)))).val()
+    z_led = E.Z_PCB + E.PCB_T / 2 + 0.6               # top of the ring LEDs
+    ring = None
+    for k in range(12):
+        seg = (cq.Workplane("XY").workplane(offset=z_led).rect(E.RING_SLOT[1] - 0.4, E.RING_SLOT[0] - 0.4)
+               .extrude(z_out - z_led).edges("|Z").fillet(0.8).translate((E.RING_R, 0, 0)).rotate((0, 0, 0), (0, 0, 1), 30.0 * k)
+               .translate((x, y, 0)))
+        ring = seg if ring is None else ring.union(seg)
+    return [Item("button", "key_buttons", cap, (0.20, 0.22, 0.26)),
+            Item("ring_light_guide", "key_buttons", ring.val(), (0.80, 0.90, 0.95), alpha=0.7)]
+
+
 def key_items() -> list[Item]:
+    if E.FRONT_BOARD:
+        return button_items()
     lower = E.FLOORPLAN["boards"]["lower"]
     items, n = [], 0
     z_top = E.Z_PCB + E.PCB_T / 2 + E.SW_H           # top of the key switches
@@ -161,6 +182,14 @@ def cell_items() -> list[Item]:
             body = cq.Workplane("XY").box(w, l, t).edges("|Z").fillet(1.0).translate((x, y, z))
             tab = cq.Workplane("XY").box(8.0, 3.0, 0.4).translate((x, y + l / 2 + 1.5, z))
             items.append(Item(f"cell_{i}", "battery", body.union(tab).val(), (0.12, 0.32, 0.72)))
+        return items
+    if E.CYL is not None:                           # X0: two 21700 cells across the width, button end (the nub) toward +X
+        items = []
+        for i, (x, y, z) in enumerate(E.cyl_cells(), 1):
+            x_end = x + E.CELL_L / 2
+            sleeve = cq.Workplane("YZ").circle(E.CELL_D / 2).extrude(E.CELL_L - 1.0).translate((x - E.CELL_L / 2, y, z))
+            nub = cq.Workplane("YZ").circle(3.5).extrude(1.0).translate((x_end - 1.0, y, z))
+            items.append(Item(f"cell_{i}", "battery", sleeve.union(nub).val(), (0.12, 0.32, 0.72)))
         return items
     z = E.Z_BACK + E.WALL + 0.6 + E.CELL_D / 2
     items = []
