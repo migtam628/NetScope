@@ -9,6 +9,7 @@ import http.client
 import json
 import socket
 import threading
+import time
 
 import pytest
 
@@ -135,16 +136,44 @@ class Throttled(speedserver.Handler):
     limit_bps = 500_000          # 4 Mb/s per connection
 
 
-def test_a_throttled_server_is_measured_at_its_true_rate():
-    """4 streams x 4 Mb/s = 16 Mb/s.  The throttle is the ground truth, not the client's own clock."""
-    srv, base = serve(Throttled)
+def test_a_throttled_server_is_measured_at_the_rate_the_server_actually_moved():
+    """4 streams x 4 Mb/s is about 16 Mb/s.  The client is compared with what the *server* saw, timed
+    on the server's own clock and rated with the same trimming, so a slow or busy machine cannot make
+    the test flaky: it can only make both numbers lower together."""
+    sent, got = [], []                                   # (time, bytes) the server wrote / read
+
+    class Recording(Throttled):
+        def _pace(self, nbytes):
+            (sent if self.command == "GET" else got).append((time.perf_counter(), nbytes))
+            super()._pace(nbytes)
+
+    srv, base = serve(Recording)
     try:
         r = speedtest.run(base, seconds=3, streams=4, max_bytes=100_000_000)
     finally:
         srv.shutdown()
-    assert r["download_mbps"] == pytest.approx(16.0, rel=0.12)
-    assert r["upload_mbps"] == pytest.approx(16.0, rel=0.25)          # the server idles between requests
+
+    def truth(events):                                   # the server's rate, from its own record
+        t0 = min(t for t, _ in events)
+        return speedtest.rate_mbps([(t - t0, n) for t, n in events], 3.0)[0]
+    assert r["download_mbps"] == pytest.approx(truth(sent), rel=0.10)
+    assert r["upload_mbps"] == pytest.approx(truth(got), rel=0.15)
+    assert truth(sent) > 4 and truth(got) > 4            # the throttle did run (not an empty comparison)
     assert r["warmup_excluded"] is True and r["errors"] == 0
+
+
+def test_the_throttle_holds_its_average_rate_even_when_sleeps_overshoot(monkeypatch):
+    """Deadline pacing: a sleep that runs long is made up on the next block."""
+    real = time.sleep
+    monkeypatch.setattr(speedserver.time, "sleep", lambda s: real(s + 0.04))     # every sleep 40 ms late
+    srv, base = serve(Throttled)                          # 500 KB/s per connection, 64 KiB blocks (131 ms)
+    try:
+        t0 = time.perf_counter()
+        n = len(get(base, "/__down?bytes=400000")[1])
+        took = time.perf_counter() - t0
+    finally:
+        srv.shutdown()
+    assert n == 400_000 and took == pytest.approx(400_000 / 500_000, rel=0.12)   # 0.8 s, not 0.8 s + 7 x 40 ms of drift
 
 
 def test_uploaded_bytes_match_what_the_server_received():

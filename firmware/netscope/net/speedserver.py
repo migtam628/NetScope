@@ -39,9 +39,18 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, TimeoutError):   # the client went away mid-request: nothing to report
             self.close_connection = True
 
+    _due = 0.0
+    BURST_S = 0.1    # how far behind schedule a connection may be and still catch up
+
     def _pace(self, nbytes: int) -> None:
+        """Hold this connection to `limit_bps`.  Each block gets an absolute due time, so a sleep that
+        overshoots (a busy machine, a coarse timer) is made up on the next block and the average rate
+        stays at the limit.  Catching up is limited to BURST_S: after a longer pause there is no burst."""
         if self.limit_bps:
-            time.sleep(nbytes / self.limit_bps)
+            now = time.perf_counter()
+            self._due = max(self._due, now - self.BURST_S) + nbytes / self.limit_bps
+            if self._due > now:
+                time.sleep(self._due - now)
 
     def log_message(self, fmt, *args):  # noqa: A003
         if not self.quiet:

@@ -23,6 +23,9 @@ What they are not
 * Only as good as the server and the path to it.  Pointing it at a server on this device or on the
   same LAN measures that, not the internet; the result says so (`loopback`).
 
+Timing uses time.perf_counter(): time.monotonic() ticks at about 15 ms on Windows, which reads a
+sub-millisecond LAN latency as zero.
+
 STATUS: the code is exercised against `netscope.net.speedserver` on the loopback interface in the
 unit tests.  It has not been run across a real WAN or on the device.
 """
@@ -76,12 +79,12 @@ class _Target:
         self.ctx = ssl.create_default_context() if self.scheme == "https" else None
 
     def resolve(self) -> tuple[str, float]:
-        t0 = time.monotonic()
+        t0 = time.perf_counter()
         try:
             infos = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
         except socket.gaierror as e:
             raise SpeedtestError(f"could not resolve {self.host}: {e.strerror or e}") from None
-        return infos[0][4][0], (time.monotonic() - t0) * 1000
+        return infos[0][4][0], (time.perf_counter() - t0) * 1000
 
     def connect(self) -> http.client.HTTPConnection:
         """A new connection.  It connects by host name, so SNI and certificate checks are correct;
@@ -113,16 +116,16 @@ def _check(resp: http.client.HTTPResponse) -> None:
 def _latency(t: _Target, samples: int) -> tuple[list[float], float]:
     """Empty requests on one warm connection.  Returns (ms per request, connect ms)."""
     c = t.connect()
-    t0 = time.monotonic()
+    t0 = time.perf_counter()
     try:
         c.connect()
     except (OSError, ssl.SSLError) as e:
         raise SpeedtestError(f"could not connect to {t.host}:{t.port}: {e}") from None
-    connect_ms = (time.monotonic() - t0) * 1000
+    connect_ms = (time.perf_counter() - t0) * 1000
     out: list[float] = []
     try:
         for i in range(samples + 1):
-            t1 = time.monotonic()
+            t1 = time.perf_counter()
             try:
                 c.request("GET", t.path("__down?bytes=0"), headers=t.headers())
                 r = c.getresponse()
@@ -131,7 +134,7 @@ def _latency(t: _Target, samples: int) -> tuple[list[float], float]:
             except (OSError, http.client.HTTPException) as e:
                 raise SpeedtestError(f"latency probe failed: {e}") from None
             if i:  # the first request pays for any lazy set-up on the server: not counted
-                out.append((time.monotonic() - t1) * 1000)
+                out.append((time.perf_counter() - t1) * 1000)
     finally:
         c.close()
     return out, connect_ms
@@ -164,7 +167,7 @@ class _Phase:
     """Shared state for the worker threads of one direction."""
 
     def __init__(self, seconds: float, max_bytes: int):
-        self.t0 = time.monotonic()
+        self.t0 = time.perf_counter()
         self.deadline = self.t0 + seconds
         self.max_bytes, self.total = max_bytes, 0
         self.events: list[tuple[float, int]] = []
@@ -173,11 +176,11 @@ class _Phase:
 
     @property
     def done(self) -> bool:
-        return time.monotonic() >= self.deadline or self.total >= self.max_bytes
+        return time.perf_counter() >= self.deadline or self.total >= self.max_bytes
 
     def add(self, n: int) -> None:
         with self.lock:
-            self.events.append((time.monotonic() - self.t0, n))
+            self.events.append((time.perf_counter() - self.t0, n))
             self.total += n
 
     def fail(self, msg: str) -> None:
@@ -214,14 +217,14 @@ def _upload_worker(t: _Target, ph: _Phase, pool: bytes) -> None:
         size = UP_START
         while not ph.done:
             body = pool[:size]
-            t1 = time.monotonic()
+            t1 = time.perf_counter()
             c.request("POST", t.path("__up"), body=body,
                       headers=t.headers({"Content-Type": "application/octet-stream",
                                          "Content-Length": str(len(body))}))
             r = c.getresponse()
             _check(r)
             r.read()
-            took = max(time.monotonic() - t1, 1e-3)
+            took = max(time.perf_counter() - t1, 1e-3)
             ph.add(len(body))          # counted when the server has acknowledged it
             size = int(min(UP_MAX, max(UP_MIN, size * (0.5 + 0.5 * UP_TARGET_S / took))))
         c.close()
