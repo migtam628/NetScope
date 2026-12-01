@@ -27,6 +27,7 @@ const GLYPH = {
   reports: '<path d="M14 6h26l12 12v40H14zM40 6v12h12M22 30h20M22 40h20M22 50h12"/>',
   settings: '<path d="M8 18h30m10 0h8M8 32h8m10 0h30M8 46h24m10 0h14"/><circle cx="43" cy="18" r="5"/><circle cx="21" cy="32" r="5"/><circle cx="37" cy="46" r="5"/>',
   auto: '<circle cx="32" cy="32" r="24"/><path d="m26 22 16 10-16 10z"/>',
+  speed: '<path d="M8 46a24 24 0 1 1 48 0"/><path d="m32 46 13-17"/><circle cx="32" cy="46" r="3"/><path d="M12 46h5m30 0h5"/>',
 };
 const glyph = k => `<svg class="glyph" viewBox="0 0 64 64" aria-hidden="true">${GLYPH[k] || ''}</svg>`;
 const row = (id, title, sub, opts = {}) =>
@@ -187,11 +188,28 @@ function chanSvg(channels) {
   return s + '</svg>';
 }
 
+// Speed Test: the headline numbers as tiles, then the details a technician would quote.
+const fmtRate = v => v == null ? '-' : v >= 100 ? String(Math.round(v)) : Number(v).toFixed(1);
+const tile = (label, v, unit) => `<div class="tile"><div class="n">${esc(v)}<span class="u"> ${esc(unit)}</span></div><div class="l">${esc(label)}</div></div>`;
+function speedTiles(m) {
+  const n = m.internet, l = m.lan; let h = '';
+  if (n) {
+    h += `<h2>Internet</h2><div class="tiles">${tile('Download', fmtRate(n.download_mbps), 'Mb/s')}${tile('Upload', fmtRate(n.upload_mbps), 'Mb/s')}${tile('Latency', n.latency_ms, 'ms')}${tile('Jitter', n.jitter_ms, 'ms')}</div>`;
+    h += kv({ Server: n.server, 'Resolved to': n.resolved, 'Streams x seconds': `${n.streams} x ${n.seconds}`, 'Data used': `${n.down_mbytes} MB down${n.down_capped ? ' (limit)' : ''}, ${n.up_mbytes} MB up${n.up_capped ? ' (limit)' : ''}`, 'DNS / connect': `${n.dns_ms} / ${n.connect_ms} ms`, 'Latency range': `${n.latency_min_ms} - ${n.latency_max_ms} ms`, 'Plan (down / up)': m.plan ? `${m.plan.download_mbps ?? '-'} / ${m.plan.upload_mbps ?? '-'} Mb/s` : null });
+  }
+  if (l) {
+    h += `<h2>LAN (iperf3)</h2><div class="tiles">${tile('Send', fmtRate(l.tx_mbps), 'Mb/s')}${tile('Receive', fmtRate(l.rx_mbps), 'Mb/s')}</div>`;
+    h += kv({ Server: l.server, 'TCP retransmits': l.retransmits, 'Ethernet link': l.link_mbps ? l.link_mbps + ' Mb/s' : null });
+  }
+  return h;
+}
+
 const table = (head, rows) => `<table><tr>${head.map(h => `<th>${esc(h)}</th>`).join('')}</tr>${rows.map(r => `<tr>${r.map(c => `<td>${esc(c ?? '-')}</td>`).join('')}</tr>`).join('')}</table>`;
 
 function measurements(r) {
   const m = r.measurements || {}; let h = '';
   if (m.wiremap) h += wiremapSvg(m.wiremap);
+  if (m.internet || m.lan) h += speedTiles(m);
   if (m.length_m != null) h += `<p>Length about <b>${m.length_m} m</b> (${(m.length_m * 3.281).toFixed(0)} ft)</p>`;
   if (m.tdr) h += table(['Pair', 'TDR result', 'Distance'], m.tdr.map(t => [t.pins, t.meaning || (t.code === 'ok' ? 'terminated' : t.code.replace('_', ' ')), t.length_m != null ? t.length_m + ' m' : '']));
   if (m.aps) h += chanSvg(m.channels) + table(['Network', 'Ch', 'dBm', 'Security'], m.aps.map(a => [a.ssid || '(hidden)', a.channel, a.rssi, a.security]));
@@ -199,7 +217,7 @@ function measurements(r) {
   if (m.entries) h += table(['Address', 'MAC', 'Vendor'], m.entries.map(x => [x.address, x.mac, x.vendor]));
   if (m.neighbors && m.neighbors.length) { const n = m.neighbors[0]; h += kv({ Switch: n.system_name, Port: n.port_id, 'Port description': n.port_description, VLAN: n.vlan, Management: n.mgmt_address, 'PoE capable': n.poe_mdi == null ? null : (n.poe_mdi ? 'yes' : 'no') }); }
   if (m.load_test) h += kv({ 'Load requested': m.load_test.requested_w + ' W', 'Voltage under load': m.load_test.voltage_v + ' V', Current: Math.round(m.load_test.current_a * 1000) + ' mA', Delivered: m.load_test.power_w + ' W' });
-  const skip = new Set(['wiremap', 'tdr', 'aps', 'channels', 'hops', 'entries', 'neighbors', 'load_test', 'crosstalk_db', 'port_voltage', 'roam_events', 'partner_modes', 'ping', 'http', 'length_m', 'present', 'ddm', 'los']);
+  const skip = new Set(['internet', 'lan', 'plan', 'wiremap', 'tdr', 'aps', 'channels', 'hops', 'entries', 'neighbors', 'load_test', 'crosstalk_db', 'port_voltage', 'roam_events', 'partner_modes', 'ping', 'http', 'length_m', 'present', 'ddm', 'los']);
   const flat = {};
   for (const [k, v] of Object.entries(m)) if (!skip.has(k) && v !== null && typeof v !== 'object') flat[k.replace(/_/g, ' ')] = v;
   for (const [k, v] of Object.entries(m)) if (!skip.has(k) && Array.isArray(v) && v.every(x => typeof x !== 'object')) flat[k.replace(/_/g, ' ')] = v.join(', ');
@@ -218,7 +236,7 @@ function diagnosisCard(d) {
   return `<div class="card"><h3>${esc(d.headline)}</h3><p>${esc(d.explanation)}</p>
     ${list('Likely causes', d.likely_causes)}${d.next_steps && d.next_steps.length ? `<h2>What to do</h2><ul class="fix">${d.next_steps.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}${list('Also noted', d.notes)}</div>`;
 }
-const busy = t => `<div class="card"><h3>${esc(t)} <span class="spin"></span></h3><p class="dim">Testing. Keep the cable connected.</p></div>`;
+const busy = (t, note) => `<div class="card"><h3>${esc(t)} <span class="spin"></span></h3><p class="dim">${esc(note || 'Testing. Keep the cable connected.')}</p></div>`;
 const failBox = e => `<div class="card edge-FAIL"><h3>Test did not run</h3><p>${esc(e.message)}</p><p class="dim">Check the connection and run it again.</p></div>`;
 
 // ---------------------------------------------------------------- screens
@@ -228,6 +246,7 @@ screens.home = () => {
     ${row('tool:cable', 'Cable Test', 'Wiremap, length, distance to fault', { glyph: 'cable' })}
     ${row('poe', 'PoE Analyzer', 'Standard, class, voltage, load test', { glyph: 'poe' })}
     ${row('network', 'Network Diagnostics', 'Link, DHCP, ping, DNS, traceroute', { glyph: 'network' })}
+    ${row('speedtest', 'Speed Test', 'Internet and LAN: download, upload, latency', { glyph: 'speed' })}
     ${row('tool:fiber', 'Fiber Test', 'SFP+ module, light level, link', { glyph: 'fiber' })}
     ${row('wifi', 'Wi-Fi Analyzer', 'Networks, channels, signal', { glyph: 'wifi' })}
     ${row('discovery', 'Device Discovery', 'Switch port, VLAN, neighbours', { glyph: 'discovery' })}
@@ -274,7 +293,8 @@ async function runTool(id, params, type) {
     if (!ok) return;
     params.authorized = true;
   }
-  const out = $('#out'); out.innerHTML = busy(t.title);
+  const out = $('#out');
+  out.innerHTML = busy(t.title, id === 'speedtest' ? speedNote(params) : undefined);
   try { const res = await runJob(id, params); remember(res, type || t.title); out.innerHTML = res.results.map(r => resultCard(r)).join(''); setCtx('Save report', () => go('save')); }
   catch (e) { out.innerHTML = failBox(e); }
 }
@@ -296,10 +316,29 @@ screens.poe = () => {
   $('#load').onclick = () => runTool('poe', { load_w: $('#p-load').value, authorized: true });
   runTool('poe', {});
 };
+const speedNote = p => {
+  const secs = Math.min(Math.max(Number(p.seconds) || 8, 3), 30), lan = String(p.lan_server || '').trim();
+  return `Measuring latency, download and upload${lan ? ', then the LAN' : ''}. About ${Math.round(2 * secs + 3 + (lan ? 2 * secs : 0))} seconds. Keep the cable connected.`;
+};
+screens.speedtest = () => {
+  const t = state.tools.find(x => x.id === 'speedtest'), d = Object.fromEntries(t.params.map(p => [p.name, p.default]));
+  const field = (name, label, num) => `<label for="p-${name}">${esc(label)}</label><input id="p-${name}" data-p="${name}" value="${esc(d[name])}" ${num ? 'inputmode="decimal"' : ''} autocomplete="off">`;
+  view.innerHTML = `<h1>Speed Test</h1>
+    <p class="dim small">Internet: sends test data to the server below, up to the data limit each way. LAN: iperf3 to a server on this network, which asks first.</p>
+    ${field('server', 'Internet speed-test server')}${field('lan_server', 'LAN iperf3 server (optional)')}
+    ${field('seconds', 'Seconds per direction', true)}${field('max_mbytes', 'Data limit per direction, MB (raise it for gigabit links)', true)}${field('plan_down', 'Plan download, Mb/s (optional)', true)}${field('plan_up', 'Plan upload, Mb/s (optional)', true)}
+    <div class="btns"><button class="btn go" id="run">Start test</button></div><div id="out"></div>`;
+  $('#run').onclick = async () => {
+    const p = readForm(); if (String(p.lan_server || '').trim()) p.authorized = true;
+    const done = runTool('speedtest', p, 'Speed Test');
+    $('#out').scrollIntoView({ block: 'start' });          // the result, not the form, is what the technician wants to see
+    await done; $('#out').scrollIntoView({ block: 'start' });
+  };
+};
 screens.network = () => {
-  const ids = ['link', 'dhcp', 'ping', 'dns', 'traceroute', 'http', 'static', 'throughput', 'capture'];
+  const ids = ['link', 'dhcp', 'ping', 'dns', 'traceroute', 'http', 'speedtest', 'static', 'throughput', 'capture'];
   view.innerHTML = `<h1>Network Diagnostics</h1>${row('auto', 'Auto Diagnose', 'Cable to internet in one pass', { cls: 'primary compact' })}` +
-    ids.map(i => { const t = state.tools.find(x => x.id === i); return row('tool:' + i, t.title, t.disruptive ? 'Asks before running' : '', { cls: 'compact' }); }).join('');
+    ids.map(i => { const t = state.tools.find(x => x.id === i); return row(i === 'speedtest' ? i : 'tool:' + i, t.title, t.disruptive ? 'Asks before running' : '', { cls: 'compact' }); }).join('');
 };
 screens.wifi = () => {
   view.innerHTML = `<h1>Wi-Fi Analyzer</h1><div class="btns"><button class="btn go" id="scan">Scan networks</button><button class="btn" id="conn">Connection</button></div><div id="out"></div>`;

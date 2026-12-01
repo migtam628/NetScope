@@ -57,6 +57,8 @@ def variants_for(tool) -> list[dict]:
         out.append(dict(params=dict(defaults), default=True))                    # the form with its defaults
     if tool.id == "poe":
         out.append(dict(params={"load_w": "13", "authorized": True}, default=False))   # 'Load test'
+    if tool.id == "speedtest":                                                         # internet + LAN, as the demo hint suggests
+        out.append(dict(params=dict(defaults, lan_server="10.20.30.10", authorized=True), default=False))
     for v in out:
         if tool.disruptive:
             v["params"]["authorized"] = True

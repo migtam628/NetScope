@@ -210,7 +210,9 @@ def build(out: Path) -> Path:
         raise SystemExit("build_x2: mechanical/out/x2/front_layout.json is out of date; run NETSCOPE_VARIANT=x2 python mechanical/front_layout.py")
     screen = build_screen_x2(BS.snapshot())
 
-    viewer_html = VIEWER.read_bytes()
+    # Read as text and re-encode: a Windows checkout turns the committed file's LF into CRLF, and the
+    # page must come out byte-identical on every platform.
+    viewer_html = VIEWER.read_text(encoding="utf-8").encode("utf-8")
     gz = gzip.compress(viewer_html, compresslevel=9, mtime=0)
     stamp = (f"Concept demo built {datetime.date.today().isoformat()} from NetScope {__version__} by demo/build_x2.py. "
              "Results are replayed from the real engine's output for each situation. The 3D model is mechanical/viewer/netscope-x2-viewer.html.")

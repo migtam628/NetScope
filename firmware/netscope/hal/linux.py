@@ -30,7 +30,7 @@ import time
 import urllib.error
 import urllib.request
 
-from ..net import parsers
+from ..net import parsers, speedtest
 from . import coproc as cp
 from .base import Hal, HalError, HalUnsupported
 
@@ -332,6 +332,19 @@ class LinuxHal(Hal):
                     tx_mbps=round(tx["sum_sent"]["bits_per_second"] / 1e6),
                     rx_mbps=round(rx["sum_received"]["bits_per_second"] / 1e6),
                     retransmits=tx["sum_sent"].get("retransmits", 0))
+
+    def speedtest_internet(self, server: str, seconds: int, max_mbytes: int) -> dict:
+        # Like http_check this follows the system routing table; the source address only nudges it
+        # towards the test port when that port has an address.
+        try:
+            src = (self.net_config() or {}).get("address")
+        except HalError:
+            src = None
+        try:
+            return speedtest.run(server, seconds=seconds, max_bytes=int(max_mbytes) * 1_000_000,
+                                 source_ip=src)
+        except speedtest.SpeedtestError as e:
+            raise HalError(str(e)) from None
 
     def capture(self, seconds: int) -> dict:
         path = time.strftime("/var/lib/netscope/captures/%Y%m%d-%H%M%S.pcap")

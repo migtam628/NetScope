@@ -40,7 +40,7 @@ Results are labelled provenance `host`. Wiremap, PoE and battery report "not ava
 |---|---|
 | `firmware/netscope/hal/` | `base.py` interface, `sim.py` simulator (21 scenarios), `linux.py` real backend, `coproc.py` serial protocol |
 | `firmware/netscope/cable/` | RT-1 model, cable model, wiremap analyser |
-| `firmware/netscope/net/` | PoE tables; DHCP, DNS, LLDP, CDP, ethtool and iw parsers |
+| `firmware/netscope/net/` | PoE tables; DHCP, DNS, LLDP, CDP, ethtool and iw parsers; `speedtest.py` (internet speed-test client) and `speedserver.py` (a server for it) |
 | `firmware/netscope/engine/` | Tools, Auto Diagnose, rules assistant, optional cloud AI |
 | `firmware/netscope/reports/` | Report store, CSV and PDF export |
 | `firmware/netscope/api/` | HTTP API |
@@ -62,6 +62,32 @@ Results are labelled provenance `host`. Wiremap, PoE and battery report "not ava
 | GET/POST | `/api/sim/scenarios`, `/api/sim/scenario` | Simulator only |
 
 One measurement runs at a time (single worker), because there is one test port.
+
+## Speed Test (every variant)
+
+One tool, `speedtest`, in the shared engine, so the X1 and X2 touch screens and the X0 phone app all have it. It has two halves.
+
+| Half | What it does | Asks first? |
+|---|---|---|
+| Internet | HTTP latency (10 empty requests on a warm connection; median, range, jitter), then download and upload over 4 parallel streams for the chosen number of seconds each. | No: it moves a bounded amount of data (default 250 MB each way) |
+| LAN | iperf3 to a server you name, send and receive, with TCP retransmits (the same code as the Throughput tool). | Yes: it fills the link, so it only runs when the caller sets `authorized` (the screen's confirm box) |
+
+Parameters: `server` (default `https://speed.cloudflare.com`), `lan_server` (empty = skip the LAN half), `seconds` (3 to 30, default 8), `max_mbytes` per direction (10 to 5000, default 250; raise it for gigabit links, since a fast link reaches the limit early and the run is then shorter), `plan_down` / `plan_up` in Mb/s (0 = ignore). With a plan entered, a result under 80% of it is a WARNING.
+
+**What the rate is.** TCP goodput over HTTP from the device to that server, on the route the operating system picks. The first quarter of the run is discarded (slow start), and the rate is the bytes after that over the time they took. Further findings: jitter above 30 ms, latency above 150 ms, request errors, a half-duplex link, and "close to the Ethernet link speed" (the link, not the internet connection, may be the limit). Those thresholds are rules of thumb, not standards (constants at the top of the tool in `engine/tools.py`).
+
+**What it is not.** Not a certification (RFC 6349, ITU-T Y.1564). Not a loaded-latency (bufferbloat) test. Not an instrument for 10 Gb/s: a Python HTTP client runs out of CPU well before that; use iperf3 for fast links (the fiber port's own ceiling is described in docs/02). A server on this device or an `127.x` iperf3 address is reported as loopback, because that measures the device, not the network.
+
+**The default server is not ours.** `speed.cloudflare.com` is Cloudflare's public speed-test service; Cloudflare says a test there can use up to 200 MB. Read their terms before using it in volume or on a schedule. For repeatable site work, run your own on a machine on the network under test:
+
+```
+python -m netscope.net.speedserver --host 0.0.0.0 --port 8099     # then enter http://<that machine>:8099
+python -m netscope.net.speedserver --limit-mbps 20                # optionally cap each connection, to emulate a slower link
+```
+
+It speaks the same two endpoints (`GET /__down?bytes=N`, `POST /__up`), binds to 127.0.0.1 unless told otherwise, and has no authentication: run it only on a network you control.
+
+**State of the code.** The measurement code is tested on the loopback interface against `speedserver`, including a server throttled to a known rate (the client reads it within a few percent) and every failure path (refused, unresolvable, redirected by a captive portal, an error status, a server that is not a speed-test server). The simulator's numbers are a model (a 487/113 Mb/s service behind the Ethernet link), not measurements. It has not been run across a real WAN, against a real TLS server, or on the device, and the LAN half has only canned iperf3 output behind it. Verification test NET-14 in docs/09 covers that.
 
 ## Coprocessor protocol
 

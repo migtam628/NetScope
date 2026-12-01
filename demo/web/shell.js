@@ -147,7 +147,7 @@
     passive_poe: 'poe', poe_denied: 'poe', poe_bt: 'poe', poe_sag: 'poe',
     fiber_dirty: 'fiber', fiber_no_light: 'fiber', fiber_mismatch: 'fiber', fiber_empty: 'fiber' };
   const FN = { auto: ['Auto Diagnose', 'auto'], cable: ['Cable Test', 'tool:cable'], poe: ['PoE Analyzer', 'poe'], net: ['Network', 'network'],
-    fiber: ['Fiber Test', 'tool:fiber'], wifi: ['Wi-Fi Analyzer', 'wifi'], disc: ['Device Discovery', 'discovery'],
+    fiber: ['Fiber Test', 'tool:fiber'], speed: ['Speed Test', 'speedtest'], wifi: ['Wi-Fi Analyzer', 'wifi'], disc: ['Device Discovery', 'discovery'],
     reports: ['Test Reports', 'reports'], settings: ['Settings', 'settings'] };
   let titles = {}, current = null, token = 0;
 
@@ -177,14 +177,21 @@
 
   // Drive the screen the way a finger would: tap tiles, wait for results.
   async function waitJob(ms = 20000) { const s = jobSerial; return until(() => jobSerial > s, ms, 90); }
+  // A technician gets an address before a network test; the demo does it for them, the same way the
+  // simulator's own DHCP tool would.
+  async function leaseAddress() {
+    const { id } = await sapi('jobs', { tool: 'dhcp', params: {} });
+    for (let i = 0; i < 60; i++) { const j = await sapi('jobs/' + id); if (j.state !== 'running') return; await sleep(100); }
+  }
   async function openFunction(fn, my) {
     const [, go] = FN[fn];
+    if (fn === 'speed') await leaseAddress();
     press('F1'); await sleep(120);
     const tile = await until(() => ui(`[data-go="${go}"]`), 6000); if (!tile) return;
     const before = jobSerial;
     tile.click();
-    if (fn === 'cable') { const run = await until(() => ui('#run'), 5000); if (run) run.click(); }
-    if (['auto', 'cable', 'poe', 'fiber', 'wifi', 'disc'].includes(fn)) {
+    if (fn === 'cable' || fn === 'speed') { const run = await until(() => ui('#run'), 5000); if (run) run.click(); }
+    if (['auto', 'cable', 'poe', 'fiber', 'speed', 'wifi', 'disc'].includes(fn)) {
       await until(() => jobSerial > before || my !== token, 25000, 90);
     }
   }
@@ -197,6 +204,7 @@
     { sc: 'poe_bt', fn: 'poe', say: '<b>PoE Analyzer</b> identifies the power source, class and voltage before you plug anything in.', hold: 4500 },
     { sc: 'fiber_dirty', fn: 'fiber', say: '<b>Fiber Test</b> reads the SFP+ module and the light level, and flags a dirty connector.', hold: 4500 },
     { sc: 'dns_fail', fn: 'auto', say: 'A network fault: the chain passes up to DNS, then <b>stops at the cause</b>.', hold: 4800 },
+    { sc: 'two_pair_100', fn: 'speed', say: '<b>Speed Test</b>: internet latency, download and upload (and iperf3 to a LAN server if you enter one). Only two pairs work here, so the link tops out near 100 Mb/s, and the result says so.', hold: 5200 },
     { sc: 'healthy', fn: 'wifi', say: '<b>Wi-Fi Analyzer</b>: networks, channels and signal.', hold: 4200 },
     { sc: 'healthy', fn: 'disc', say: '<b>Device Discovery</b>: the switch port, VLAN and neighbours.', hold: 4200 },
     { sc: 'healthy', fn: 'auto', save: true, say: '<b>Reports</b>: save the run with a work-order number, then export it.', hold: 5200 },

@@ -102,6 +102,11 @@ class Hal:
         """server, tx_mbps, rx_mbps, retransmits"""
         _no("Throughput test")
 
+    def speedtest_internet(self, server: str, seconds: int, max_mbytes: int) -> dict:
+        """HTTP speed test: server, resolved, loopback, latency_ms, jitter_ms, download_mbps,
+        upload_mbps, down_mbytes, up_mbytes, errors, ... (see netscope.net.speedtest)"""
+        _no("Internet speed test")
+
     def capture(self, seconds: int) -> dict:
         """file, packets, note"""
         _no("Packet capture")

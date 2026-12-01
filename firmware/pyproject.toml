@@ -26,4 +26,6 @@ version = { attr = "netscope.__version__" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# A test stuck for 5 minutes dumps every thread's stack, so a hang on a CI runner shows where.
+faulthandler_timeout = 300
 pythonpath = ["."]

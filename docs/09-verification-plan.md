@@ -61,6 +61,7 @@ Bench supply and electronic load; calibrated DMM; oscilloscope (>= 200 MHz) with
 | NET-01..13 | Each tool against a lab network with a packet capture as ground truth | Result matches the capture |
 | NET-09 | Forced 10/half, 100/half, 100/full, 1000/full ports | Correct speed/duplex and mismatch warning |
 | NET-12 | iperf3 both directions, both ports, vs a reference NIC | Record the ceiling; publish it |
+| NET-14 | Internet speed test against (a) `speedserver` on a LAN host behind a switch port shaped to 10, 100 and 500 Mb/s, and (b) the public server beside a second reference tester on the same line | (a) within 10% of the shaped rate each way; (b) record the difference. Then 1 Gb and 10 Gb fiber against `iperf3 -P 4`: record the rate where the Python client stops scaling and publish it as the limit of the internet test |
 | WIFI-01 | Scan vs a reference analyser in the same spot | Same BSSIDs within 5 dB |
 | PWR-01 | Current per mode vs docs/06 | Record; regenerate docs/06 from measurements |
 | PWR-04 | Scripted typical-profile discharge, full to shutdown | Record hours. This number, not the estimate, goes in any product claim |

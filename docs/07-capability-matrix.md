@@ -57,6 +57,8 @@ Nothing in this table is hardware-verified, because no hardware has been built.
 | Internet check | Any | SIM + HOST-IO | NET-10 | - |
 | HTTP/HTTPS + captive portal | Any | SIM + HOST-IO | NET-11 | - |
 | Throughput | iperf3 endpoint | SIM + HOST-IO | NET-12 vs known-good NIC | Needs a server; test port is USB 3 bridged (R-04) |
+| Speed test, internet (all variants) | A server with `/__down` and `/__up` (Cloudflare's public test, or `python -m netscope.net.speedserver`) | SIM + HOST-IO; client code tested on loopback against a throttled server | NET-14 | TCP goodput over HTTP from a Python client, CPU-limited far below 10 Gb/s; latency is measured on an idle link (no bufferbloat figure); not a certification; follows the system route, not strictly the test port |
+| Speed test, LAN (all variants) | iperf3 endpoint | SIM + HOST-IO | NET-12 | The same iperf3 code as Throughput; the Speed Test screen asks before running it |
 | Packet capture | tcpdump | SIM + HOST-IO | NET-13 | No on-device viewer; pcap export only |
 
 ## Fiber (added 2026-11-11)

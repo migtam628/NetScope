@@ -116,7 +116,7 @@ def test_page_carries_the_committed_viewer(page):
     m = re.search(r'<script type="application/x-gzip-base64" id="viewer-gz" data-sha256="([0-9a-f]{64})">([^<]+)</script>', page)
     assert m
     raw = gzip.decompress(base64.b64decode(m.group(2)))
-    committed = (MECH / "viewer" / "netscope-x2-viewer.html").read_bytes()
+    committed = (MECH / "viewer" / "netscope-x2-viewer.html").read_text(encoding="utf-8").encode("utf-8")   # LF, as built (a Windows checkout has CRLF)
     assert raw == committed
     assert hashlib.sha256(raw).hexdigest() == m.group(1)
 

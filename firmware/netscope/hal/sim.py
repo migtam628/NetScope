@@ -21,6 +21,7 @@ SUBNET = "10.20.30."
 LEASE = dict(address="10.20.30.117", prefix=24, gateway="10.20.30.1",
              dns=["10.20.30.10", "10.20.30.11"], server="10.20.30.10", lease_s=28800,
              domain="corp.example")
+SIM_WAN_DOWN, SIM_WAN_UP = 487.3, 112.6   # the simulated internet service, Mb/s
 POE_AT = dict(kind="ieee", cls=4, volts=53.4, loop_ohms=5.0, four_pair=False)
 SWITCH_CABLE = dict(length_m=38.0, far_end="equipment")
 
@@ -294,6 +295,35 @@ class SimHal(Hal):
         rate = l["speed"] * (0.31 if half else 0.94)
         return dict(server=server, seconds=seconds, tx_mbps=round(rate), rx_mbps=round(rate * 0.99),
                     retransmits=1840 if half else 3)
+
+    def speedtest_internet(self, server: str, seconds: int, max_mbytes: int) -> dict:
+        """Modelled, not measured: the internet side is a fixed 500/125 Mb/s service, and the Ethernet
+        link caps it the way a real 100 Mb/s or half-duplex link would."""
+        if self.cfg["captive"] and self._link_up() and self.net:
+            raise HalError("the server redirected the request (HTTP 302): a captive portal "
+                           "or the wrong address")
+        if not self._link_up():
+            raise HalError("no Ethernet link: the test port is not connected to a switch")
+        if not self.net:
+            raise HalError("no IP address on the test port (run DHCP or set a static address)")
+        if not self._reachable("1.1.1.1"):
+            raise HalError(f"could not connect to {server}: timed out")
+        if not self.cfg["dns_local_ok"]:
+            raise HalError(f"could not resolve {server}: no answer from the DNS servers")
+        l = self.cfg["link"]
+        half = l["duplex"] == "half"
+        cap = l["speed"] * (0.31 if half else 0.94)       # goodput ceiling of this Ethernet link
+        down, up = min(SIM_WAN_DOWN, cap), min(SIM_WAN_UP, cap * 0.97)
+        want = lambda mbps: mbps * seconds / 8                           # MB a full-length run would move  # noqa: E731
+        mb = lambda mbps: round(min(max_mbytes, want(mbps)), 1)          # noqa: E731
+        capped = lambda mbps: want(mbps) > max_mbytes                    # noqa: E731
+        return dict(server=server.rstrip("/"), resolved="203.0.113.50", loopback=False,
+                    seconds=seconds, streams=4, dns_ms=19.0, connect_ms=24.6,
+                    latency_ms=11.8, latency_min_ms=11.2, latency_max_ms=13.9,
+                    jitter_ms=7.9 if half else 1.4,
+                    download_mbps=round(down, 1), down_mbytes=mb(down), down_capped=capped(down),
+                    upload_mbps=round(up, 1), up_mbytes=mb(up), up_capped=capped(up),
+                    errors=0, warmup_excluded=True)
 
     def capture(self, seconds: int) -> dict:
         return dict(file=None, packets=0,

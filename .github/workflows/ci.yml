@@ -5,6 +5,7 @@ on:
 jobs:
   engine:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20      # the suite takes about a minute: a stall should fail, not run for hours
     strategy:
       fail-fast: false
       matrix:

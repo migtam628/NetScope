@@ -16,8 +16,9 @@ from typing import Callable
 
 from ..cable import wiremap
 from ..hal.base import Hal, HalError, HalUnsupported
-from ..models import Status, TestResult
+from ..models import Status, TestResult, worst
 from ..net import poe as poe_tables
+from ..net.speedtest import DEFAULT_SERVER as SPEEDTEST_SERVER
 
 ToolFn = Callable[[Hal, dict], TestResult]
 
@@ -539,6 +540,146 @@ def throughput_test(hal: Hal, p: dict) -> TestResult:
     if out.get("retransmits", 0) > 100:
         res.status = Status.WARNING
         res.findings.append(f"{out['retransmits']} TCP retransmits: errors or duplex mismatch.")
+    return res
+
+
+# Heuristic thresholds for the speed test.  They are rules of thumb for "worth a second look", not
+# limits from a standard.
+_ST_JITTER_MS = 30.0       # above this, voice and video start to suffer
+_ST_LATENCY_MS = 150.0     # above this, interactive use feels slow
+_ST_PLAN_FRACTION = 0.8    # below this share of the stated plan is reported
+_ST_AT_LINK = 0.85         # this close to the Ethernet link speed, the link may be the limit
+_ST_LAN_LOW = 0.5          # LAN goodput below this share of the link speed is reported
+
+
+def _loopback_host(h: str) -> bool:
+    h = (h or "").strip().lower().split("://")[-1].split("/")[0].rsplit(":", 1)[0].strip("[]")
+    return h in ("localhost", "::1") or h.startswith("127.")
+
+
+def _num(v, default: float = 0.0) -> float:
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _link_mbps(hal: Hal) -> tuple[int | None, str | None]:
+    try:
+        l = hal.link_status()
+    except HalError:
+        return None, None
+    return (l.get("speed") if l.get("up") else None), l.get("duplex")
+
+
+@tool("speedtest", "Speed Test", "network",
+      params=(("server", "text", SPEEDTEST_SERVER), ("lan_server", "text", ""),
+              ("seconds", "number", 8), ("max_mbytes", "number", 250),
+              ("plan_down", "number", 0), ("plan_up", "number", 0)))
+def speedtest(hal: Hal, p: dict) -> TestResult:
+    """Internet: HTTP download, upload, latency and jitter to `server`.  LAN: iperf3 to `lan_server`.
+
+    The internet half does not need authorization (it moves a bounded amount of data).  The LAN half
+    fills the link for the whole run, like the Throughput tool, so it only runs when the caller has
+    set `authorized`.  `max_mbytes` is the most data moved in each direction (a fast link reaches it
+    early; the rate is still valid, measured over a shorter time).  `plan_down` / `plan_up` (Mb/s,
+    0 = ignore) are what the customer pays for."""
+    res = _r("speedtest")
+    server, lan = str(p.get("server") or "").strip(), str(p.get("lan_server") or "").strip()
+    if not server and not lan:
+        res.summary = "Enter a speed-test server for the internet test, an iperf3 server for the LAN test, or both."
+        return res
+    secs = min(max(_num(p.get("seconds"), 8), 3), 30)
+    cap_mb = int(min(max(_num(p.get("max_mbytes"), 250), 10), 5000))   # per direction
+    plan_down, plan_up = _num(p.get("plan_down")), _num(p.get("plan_up"))
+    link, duplex = _link_mbps(hal)
+    statuses: list[Status] = []
+    notes: list[str] = []
+    failures: list[str] = []
+
+    if server:
+        try:
+            net = hal.speedtest_internet(server, int(secs), cap_mb)
+        except HalUnsupported:
+            raise
+        except HalError as e:
+            failures.append(f"Internet test failed: {e}")
+            statuses.append(Status.FAIL)
+        else:
+            res.measurements["internet"] = net
+            st = Status.PASS
+            notes.append(f"Internet {net['download_mbps']:g} down / {net['upload_mbps']:g} up Mb/s, "
+                         f"{net['latency_ms']:g} ms, jitter {net['jitter_ms']:g} ms")
+            if net.get("loopback") or _loopback_host(server):
+                st = Status.WARNING
+                res.findings.append("The server is on this device itself (loopback), so this measures the "
+                                    "device, not the network. Enter a server on the network under test.")
+            if net["jitter_ms"] > _ST_JITTER_MS:
+                st = Status.WARNING
+                res.findings.append(f"Jitter {net['jitter_ms']:g} ms is high: voice and video will suffer.")
+            if net["latency_ms"] > _ST_LATENCY_MS:
+                st = Status.WARNING
+                res.findings.append(f"Latency {net['latency_ms']:g} ms to the server is high.")
+            for label, got, plan in (("Download", net["download_mbps"], plan_down),
+                                     ("Upload", net["upload_mbps"], plan_up)):
+                if plan > 0:
+                    res.measurements.setdefault("plan", {})[label.lower() + "_mbps"] = plan
+                    if got < plan * _ST_PLAN_FRACTION:
+                        st = Status.WARNING
+                        res.findings.append(f"{label} is {got / plan * 100:.0f}% of the {plan:g} Mb/s plan "
+                                            f"(below {_ST_PLAN_FRACTION * 100:.0f}%).")
+            if net.get("errors"):
+                st = Status.WARNING
+                res.findings.append(f"{net['errors']} request(s) failed during the test; the figures may be low.")
+            if link and max(net["download_mbps"], net["upload_mbps"]) >= link * _ST_AT_LINK:
+                res.findings.append(f"The result is close to the {link} Mb/s Ethernet link: the link, not "
+                                    f"the internet connection, may be what limits it.")
+            if duplex == "half":
+                st = Status.WARNING
+                res.findings.append("The link is running half duplex, which slows everything: fix the "
+                                    "duplex setting first.")
+            statuses.append(st)
+
+    if lan:
+        if not p.get("authorized"):
+            res.findings.append("LAN test not run: it fills the link for the whole test and needs "
+                                "authorization from the network owner.")
+            if not server:
+                res.summary = ("Not run: the LAN test can disrupt the network and needs explicit "
+                               "authorization.")
+        else:
+            try:
+                out = hal.throughput(lan, int(secs))
+            except HalUnsupported:
+                raise
+            except HalError as e:
+                failures.append(f"LAN test failed: {e}")
+                statuses.append(Status.FAIL)
+            else:
+                out = dict(out, link_mbps=link)
+                res.measurements["lan"] = out
+                st = Status.PASS
+                notes.append(f"LAN TX {out['tx_mbps']:g} / RX {out['rx_mbps']:g} Mb/s")
+                if _loopback_host(lan):
+                    st = Status.WARNING
+                    res.findings.append("The iperf3 server is on this device (loopback): that measures "
+                                        "the device, not the network.")
+                if out.get("retransmits", 0) > 100:
+                    st = Status.WARNING
+                    res.findings.append(f"{out['retransmits']} TCP retransmits: errors or a duplex mismatch.")
+                if link and min(out["tx_mbps"], out["rx_mbps"]) < link * _ST_LAN_LOW:
+                    st = Status.WARNING
+                    res.findings.append(f"LAN throughput is under {_ST_LAN_LOW * 100:.0f}% of the {link} Mb/s "
+                                        f"link: check duplex, the cable and the switch port.")
+                statuses.append(st)
+
+    if not statuses:
+        return res          # only an unauthorized LAN test was asked for: NOT_TESTED, summary set above
+    res.status = worst(statuses)
+    res.summary = ". ".join(notes + failures) + "."
+    if failures:
+        res.recommendations.append("Check the link, IP address and DNS first (Network Diagnostics > "
+                                   "Auto Diagnose), then run the test again or pick another server.")
     return res
 
 
