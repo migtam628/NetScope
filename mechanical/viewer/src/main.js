@@ -231,6 +231,7 @@ renderer.domElement.addEventListener('wheel', () => { fly = null; }, { passive: 
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;                              // hidden (a tab that is not showing): keep the last size, not NaN
   renderer.setSize(w, h, false); camera.aspect = w / h;
   // keep the whole device in frame on narrow screens
   camera.fov = w / h < 0.9 ? 40 : 28; camera.updateProjectionMatrix();
@@ -240,6 +241,7 @@ new ResizeObserver(resize).observe(stage); resize();
 let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
+  if (!stage.clientWidth || !stage.clientHeight) { last = now; return; }   // nothing to draw while hidden
   if (fly) {
     const k = Math.min(1, (now - fly.t0) / fly.ms), e = ease(k);
     camera.position.lerpVectors(fly.p0, fly.p1, e); controls.target.lerpVectors(fly.t0v, fly.t1, e);

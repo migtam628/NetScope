@@ -41,6 +41,16 @@ python demo/make_screenshots.py --chrome /usr/bin/google-chrome --video
 
 Writes one image per function, a contact sheet and `tour.mp4` to `demo/screenshots/`. Use `--scale 2` for sharper images (about 0.75 MB each instead of 0.4). Images are lossless on purpose: palette-reduced PNGs turn the blue and brown wiremap pairs grey.
 
+## NetScope X2 concept demo
+
+`demo/dist/netscope-x2-concept-demo.html` is the same idea for the 8 inch X2 concept (`docs/16-netscope-x2.md`): its front drawn from the CAD numbers with the real touch UI at 800 px on simulated data, the keys, LEDs, situations and tour of this demo, a tick box that draws the X1's housing and screen on top at the same scale, the top end's openings, a 3D model tab and a sketch of how the proposed VFL key could behave. It is offline only (no live server mode).
+
+```
+python demo/build_x2.py     # writes demo/dist/netscope-x2-concept-demo.html (about 3 MB, one file)
+```
+
+It is a concept: nothing is built, the VFL is **proposed, not designed** (the sketch is not a laser design and the UI has no VFL screen), and the 8 inch panel is a different maker and driver from the X1's, unchecked against the electronics. The 3D tab needs a browser with `DecompressionStream` (current Chrome, Edge, Firefox or Safari). Screenshots are in `screenshots/x2/`. Tests: `firmware/tests/test_demo_x2.py`.
+
 ## Files
 
 | Path | What it is |
@@ -50,7 +60,8 @@ Writes one image per function, a contact sheet and `tour.mp4` to `demo/screensho
 | `web/index.html`, `shell.css`, `shell.js` | the device shell: housing, keys, LEDs, situation picker, tour |
 | `web/static-api.js` | offline stand-in for `/api`; replays the recorded results, nothing is computed in it |
 | `make_screenshots.py` | drives the page to produce the images and the video |
-| `dist/` | the built offline copy |
-| `screenshots/` | images and video of the demo |
+| `build_x2.py`, `x2/index.html`, `x2.css`, `x2.js` | the X2 concept demo: builder, page, styles and tabs, VFL sketch, port list |
+| `dist/` | the built offline copies (X1 demo, X2 concept demo) |
+| `screenshots/` | images and video of the X1 demo; `screenshots/x2/` for the X2 concept demo |
 
 Tests are in `firmware/tests/test_demo_build.py`. They check that the build covers every scenario and tool, that every recorded result is labelled simulated, and, by running the shim under Node, that it replays exactly what the engine produced.

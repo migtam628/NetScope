@@ -1,0 +1,86 @@
+/* NetScope X2 concept demo: what differs from the X1 shell (demo/web/shell.css, loaded first).
+   The device's size comes from the CAD numbers through four custom properties set on #device by
+   demo/build_x2.py: --dw / --dh (outer size with the bumper, mm) and --hw / --hh (the housing, mm). */
+
+#device { width: calc(var(--mm) * var(--dw)); height: calc(var(--mm) * var(--dh)); }
+.shell { width: calc(var(--mm) * var(--hw)); height: calc(var(--mm) * var(--hh)); }
+.at { left: calc(var(--mm) * (var(--hw) / 2 + var(--x) - var(--w) / 2)); top: calc(var(--mm) * (var(--hh) / 2 - var(--y) - var(--h) / 2)); }
+.active iframe { width: 800px; height: 1280px; }
+
+/* tabs in the header */
+.tabs { display: flex; gap: 4px; margin-left: 6px; padding: 3px; border: 1px solid #22313f; border-radius: 9px; background: #0d151c; }
+.tabs button { background: none; border: 0; border-radius: 6px; padding: 4px 14px; color: var(--dim); }
+.tabs button[aria-selected="true"] { background: #1d2a36; color: var(--text); }
+.tabs button:hover { color: var(--text); }
+.tabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* the 3D tab fills the stage */
+#stage.is-3d #device, #stage.is-3d .caption { display: none; }
+#view3d { position: absolute; inset: 0; background: #070b10; }
+#view3d[hidden] { display: none; }
+#v3d { width: 100%; height: 100%; border: 0; display: block; }
+.v3d-msg { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; max-width: 420px;
+  text-align: center; color: var(--dim); }
+
+/* the VFL key: red cap, lit while the concept emission is on */
+.key.vfl { background: radial-gradient(circle at 35% 30%, #5a2a2a, #2a1414 70%); color: #e9a3a3; }
+.key.vfl b { font-size: calc(var(--mm) * 2.1); letter-spacing: .04em; }
+.key.vfl.on { color: #fff; background: radial-gradient(circle at 35% 30%, #ff6a5e, #b3201a 70%); box-shadow: 0 0 calc(var(--mm) * 3) #ff3b30, 0 calc(var(--mm) * .5) 0 #0c0f12; }
+/* a hint of the beam leaving the top end (the VFL opening is at x = 49 mm on the top end wall) */
+#device::after { content: ""; position: absolute; pointer-events: none; opacity: 0; transition: opacity .2s;
+  left: calc(var(--mm) * (var(--dw) / 2 + var(--vflx) - 9)); top: calc(var(--mm) * -9); width: calc(var(--mm) * 18); height: calc(var(--mm) * 13);
+  background: radial-gradient(ellipse at 50% 100%, rgba(255,59,48,.85), rgba(255,59,48,0) 70%); }
+#device.vfl-on::after { opacity: 1; }
+#device.vfl-blink::after { animation: vflblink 1s steps(1, end) infinite; }
+@keyframes vflblink { 0% { opacity: 1; } 50% { opacity: .08; } }
+
+/* right panel */
+.spec { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.spec th, .spec td { text-align: left; padding: 4px 6px 4px 0; border-bottom: 1px solid #16232e; vertical-align: top; }
+.spec thead th { color: var(--dim); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.spec tbody th { color: #b5c7d4; font-weight: 500; white-space: nowrap; padding-right: 10px; }
+.spec td.new { color: var(--accent); }
+.warn { margin: 6px 0 0; padding: 8px 10px; border: 1px solid #5a3a12; border-radius: 8px; background: #231a0c; color: #f0cf9a; font-size: 12.5px; }
+.vflbtn[aria-pressed="true"] { background: #4a1612; border-color: #ff5a52; color: #ffd9d6; }
+.port-info { min-height: 0; margin: 6px 0 8px; font-size: 13px; color: #c4d3de; }
+.port-info b { color: var(--text); }
+.port-info .tag { display: inline-block; margin-right: 6px; padding: 0 8px; border-radius: 99px; background: #2a2412; border: 1px solid #6b5a20; color: var(--accent); font-size: 11px; }
+
+/* top end strip (SVG) */
+.topend { width: 100%; height: auto; display: block; margin: 4px 0 0; }
+.topend .wall { fill: #121a22; stroke: #3a4b5a; stroke-width: .5; }
+.topend .face { fill: none; stroke: #2c4558; stroke-width: .35; stroke-dasharray: 1.2 1.2; }
+.topend text { fill: #8ea3b3; font: 4.2px system-ui, sans-serif; }
+.topend text.lbl { fill: #c4d3de; font-weight: 600; text-anchor: middle; }
+.topend .port { cursor: pointer; }
+.topend .port .hit { fill: transparent; }
+.topend .port .hole { fill: #05070a; stroke: #9bb0bf; stroke-width: .6; }
+.topend .port.open .hole { stroke-dasharray: 1.6 1; stroke: #d9b24a; }
+.topend .port:hover .hole, .topend .port:focus-visible .hole, .topend .port.sel .hole { stroke: var(--accent); stroke-width: 1.1; }
+.topend .port:focus-visible { outline: none; }
+.topend .port.vfl .hole { stroke: #ff7a70; }
+.topend .glow { fill: #ff3b30; opacity: 0; }
+.topend.vfl-on .glow { opacity: .95; }
+.topend.vfl-blink .glow { animation: vflblink 1s steps(1, end) infinite; }
+.topend .legend { fill: #7d93a3; font-size: 3.6px; }
+
+@media (prefers-reduced-motion: reduce) { #device.vfl-blink::after, .topend.vfl-blink .glow { animation: none; } }
+/* on the 3D tab the viewer brings its own panel, so the demo's panel steps aside and the model gets the width */
+main.is-3d { grid-template-columns: minmax(0, 1fr); }
+main.is-3d #panel { display: none; }
+@media (max-width: 860px) {
+  .top { height: auto; flex-wrap: wrap; row-gap: 6px; }
+  .sim-badge { white-space: nowrap; }
+  .mode { width: 100%; margin-left: 0; }
+  #view3d { position: relative; height: 80vh; } #stage.is-3d { min-height: 80vh; }
+}
+
+/* the X1 drawn at the same scale on top of the X2 (dashed), to show what the bigger screen gains */
+.ghost { display: none; pointer-events: none; border: calc(var(--mm) * .45) dashed #ffd23f; border-radius: calc(var(--mm) * 1.2); z-index: 3; }
+.ghost span { position: absolute; left: 50%; top: 0; transform: translate(-50%, -50%); white-space: nowrap; padding: 1px 8px;
+  border-radius: 99px; background: #ffd23f; color: #1a1500; font-size: 11px; font-weight: 700; }
+.ghost[data-ghost="x1-housing"] { border-radius: calc(var(--mm) * 14); }
+#device.show-x1 .ghost { display: block; }
+#stage.is-3d .cmp { display: none; }
+.cmp { position: absolute; left: 14px; bottom: 12px; font-size: 12.5px; color: var(--dim); cursor: pointer; user-select: none; }
+.cmp input { vertical-align: -2px; margin-right: 6px; accent-color: var(--accent); }

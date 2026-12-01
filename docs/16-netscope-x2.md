@@ -74,6 +74,19 @@ The Raspberry Pi brief's 5 inch module is 91.46 mm wide; the X1 model uses 90 mm
 
 A separate X2 concept demo page (made outside this repo) proposes a different X2: about 110 x 228 x 24 mm with a 7.0 inch screen, a sealed housing with an internal 2S battery and no door, a hinged IP54 port cover, and a different feature set (multi-gig copper, 6 GHz Wi-Fi, an active remote). That is a proposal with guessed sizes and no CAD. **This model is not built to it**: the X2 here keeps the X1's electronics and adds the display, the pouch pack and the VFL. The 8 inch panel cannot fit a 110 mm width (its glass is 119 mm).
 
+## Concept demo
+
+`demo/dist/netscope-x2-concept-demo.html` is one offline page (about 3 MB, no server, no network) for showing the X2 to someone:
+
+- **Device tab:** the X2's front drawn to scale from the CAD numbers (`mechanical/out/x2/front_layout.json`, written by `mechanical/front_layout.py`), with the real touch UI on its 8 inch screen at 800 px, working keys, four status LEDs, the situation picker and the guided tour from the X1 demo. A tick box draws the X1's housing and screen on top at the same scale.
+- **3D model tab:** the committed viewer (`netscope-x2-viewer.html`), gzipped inside the page and unpacked the first time the tab opens. Needs a browser with `DecompressionStream` (current Chrome, Edge, Firefox, Safari); otherwise the page says so and the same viewer is a separate file.
+- **Top end:** the five openings on the top end wall, taken from the viewer's own port list, with a jump to each one in the 3D model.
+- **VFL:** a sketch of one possible behaviour (key cycles off, steady, blinking, with a red glow at the opening). It is labelled **proposed, not designed** wherever it appears. It is not a laser, not a design of one, and the UI has no VFL screen.
+
+What it is not: the electronics are not designed for this panel, nothing is built, every reading is simulated, and the screen is the X1's UI widened (the heading and the simulated device's model name are rewritten to X2 in the page; the engine's results are untouched, and the engine's own work-order note still says "NetScope X1", which this page never shows). `build_x2.py` reuses the X1 demo's build, and `test_demo_x2.py` checks that the generator reproduces the X1 demo's hand-placed housing from the X1 layout, that the X2 layout is physically sane, that the page carries the committed viewer and the engine's unchanged results, and that it says it is a concept.
+
+Building the page found a fault in both viewers: hidden in a tab, their canvas had zero size and the port labels were given NaN positions on every frame. Both viewers skip drawing while hidden now (`mechanical/viewer/src/main.js`) and were rebuilt; nothing else in them changed.
+
 ## Screens
 
 The X2 screens are the X1's real touch UI on simulated data, widened to 800 px, with the home heading rewritten to "NetScope X2" at capture time. There is no X2 firmware change and **no VFL screen**.
@@ -86,8 +99,11 @@ The X2 screens are the X1's real touch UI on simulated data, widened to 800 px, 
 | `mechanical/renders/x2/turntable_360.mp4` / `.gif` | 16 s orbit, all four sides and underneath; port labels while the end faces the camera |
 | `mechanical/renders/x2/40` to `45` | Top end, top end from above, bottom end, front controls (with the VFL key), back, and the one-page port sheet |
 | `mechanical/viewer/netscope-x2-viewer.html` | One offline file, about 6 MB: orbit, jump to any port, five UI screens, X-ray, explode; states the device and screen size under the title |
+| `demo/dist/netscope-x2-concept-demo.html` | The concept demo above, one offline file, about 3 MB; sources in `demo/x2/`, builder `demo/build_x2.py` |
+| `demo/screenshots/x2/` | Three screenshots of the concept demo and a montage |
+| `mechanical/out/x2/front_layout.json` | Display window, keys, LEDs, power key and vent positions in mm from the housing centre; the demo draws the front from it |
 
-Regenerate (X2): `NETSCOPE_VARIANT=x2 python mechanical/enclosure.py`, `... assembly.py`, `... render_360.py` (stills, sheet and turntable), `... check_ports.py`, `... viewer/build.py`, and `python demo/capture_screens.py --product X2 --width 800 --out mechanical/renders/x2/screens`. Tests: `firmware/tests/test_viewer_build.py` covers both viewers.
+Regenerate (X2): `NETSCOPE_VARIANT=x2 python mechanical/enclosure.py`, `... assembly.py`, `... render_360.py` (stills, sheet and turntable), `... check_ports.py`, `... viewer/build.py`, and `python demo/capture_screens.py --product X2 --width 800 --out mechanical/renders/x2/screens`. Concept demo: `NETSCOPE_VARIANT=x2 python mechanical/front_layout.py` (and without the variable for the X1), then `python demo/build_x2.py`. Tests: `firmware/tests/test_viewer_build.py` covers both viewers, `firmware/tests/test_demo_x2.py` the concept demo.
 
 ## Decisions for the owner
 

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NetScope X2 - concept demo (simulated data)</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="shell.css">
+<link rel="stylesheet" href="x2.css">
+</head>
+<body>
+<header class="top">
+  <h1>NetScope X2 <small>concept demo</small></h1>
+  <span class="sim-badge" title="A design concept. Nothing here is built or tested, and every reading on this page comes from the simulator.">CONCEPT &middot; SIMULATED DATA</span>
+  <nav class="tabs" role="tablist" aria-label="View">
+    <button role="tab" id="tab-device" aria-selected="true" aria-controls="device">Device</button>
+    <button role="tab" id="tab-3d" aria-selected="false" aria-controls="view3d">3D model</button>
+  </nav>
+  <span class="mode" id="mode"></span>
+</header>
+
+<main>
+  <section id="stage" aria-label="Device">
+{{DEVICE}}
+    <p id="caption" class="caption"></p>
+    <label class="cmp"><input type="checkbox" id="cmp"> Show the X1's size on top</label>
+    <div id="view3d" hidden>
+      <iframe id="v3d" title="NetScope X2 3D model: orbit, zoom, every port labelled"></iframe>
+      <p id="v3d-msg" class="v3d-msg">Unpacking the model&hellip;</p>
+    </div>
+  </section>
+
+  <aside id="panel" aria-label="Demo controls">
+    <section>
+      <h2>Guided tour</h2>
+      <p class="dim">Runs through the functions on different simulated situations. Stop it any time and take over.</p>
+      <div class="row">
+        <button class="btn go" id="tour">Play tour</button>
+        <button class="btn" id="stop" hidden>Stop</button>
+      </div>
+      <ol id="steps" class="steps"></ol>
+    </section>
+
+    <section>
+      <h2>Last result</h2>
+      <div id="last" class="last dim">Run a test on the device screen.</div>
+    </section>
+
+    <section id="topend">
+      <h2>Top end <small>(where the cables go)</small></h2>
+      <p class="dim">The top end wall folded up from the front, so left and right match the front view. Pick a port to read about it.</p>
+{{TOPEND}}
+      <div id="port-info" class="port-info" aria-live="polite"></div>
+      <div class="row">
+        <button class="btn" id="port-3d" hidden>Show it in 3D</button>
+      </div>
+    </section>
+
+    <section id="vflcard">
+      <h2>VFL <small>(proposed, not designed)</small></h2>
+      <p class="dim">A visible red laser on the top end for tracing a fiber. Press the VFL key on the device, or this button, to see one possible way it could behave.</p>
+      <div class="row">
+        <button class="btn vflbtn" id="vfl-btn" aria-pressed="false">VFL: off</button>
+      </div>
+      <p class="warn" id="vfl-note">Concept sketch only. The laser module and its class, the driver, arming, the emission indicator and the safety labelling are not designed, and there is no VFL screen or firmware. This is not a working or certified laser.</p>
+    </section>
+
+    <section>
+      <h2>Situation <small>(what the simulator pretends is plugged in)</small></h2>
+      <p class="dim">Pick one. The screen restarts and opens the matching function.</p>
+      <div id="scenarios"></div>
+    </section>
+
+    <section>
+      <h2>X1 and X2</h2>
+      <table class="spec">
+        <thead><tr><th></th><th>X1</th><th>X2 (this concept)</th></tr></thead>
+        <tbody>
+{{SPECROWS}}
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>Keys</h2>
+      <p class="dim">Tap the screen, press the keys on the device, or use your keyboard: arrows, Enter, Esc (Back), F1 (Home), F2 (Fn). Double-click a text field for the on-screen keyboard.</p>
+    </section>
+
+    <section class="honest">
+      <h2>What this is, and is not</h2>
+      <ul>
+        <li><b>A concept.</b> Nothing has been built or tested. The housing, the 8 inch panel and the VFL are a design proposal.</li>
+        <li><b>Real:</b> the touch interface and the diagnostic engine are the project's own code. The interface is the X1's, shown at the 8 inch panel's 800 px width; it reflows but has not been built for this panel.</li>
+        <li><b>Simulated:</b> every measurement. It shows how the instrument would behave, not that a built unit works.</li>
+        <li><b>3D model:</b> an envelope model from the design CAD, boards not laid out. Not a photograph.</li>
+        <li><b>Open:</b> the 8 inch panel is a different maker and driver from the X1's and is not checked against the electronics; the battery, key switches, one resistor bank and the VFL are placeholders or proposals.</li>
+        <li><b>Continuity, not certification:</b> the cable test checks wiring and finds faults. It does not certify a link to a TIA or ISO category.</li>
+        <li>The four LEDs and the key labels follow the design; what each LED means is a demo assumption.</li>
+      </ul>
+      <p class="dim" id="build"></p>
+    </section>
+  </aside>
+</main>
+<div id="toast" role="status" hidden></div>
+{{DATA}}
+<script src="shell.js"></script>
+<script src="x2.js"></script>
+</body>
+</html>

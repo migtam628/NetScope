@@ -14,6 +14,9 @@
   const bare = new URLSearchParams(location.search).has('bare');
   if (bare) document.body.classList.add('bare');
 
+  // The X1 numbers are the defaults; the X2 concept page (demo/x2/) sets window.NS_DEVICE before this runs.
+  // w, h: outer size of the device with its bumper (mm); aw: width of the active display area (mm); uiw: UI width in px.
+  const DEV = Object.assign({ w: 114, h: 218, aw: 62.1, uiw: 720 }, window.NS_DEVICE || {});
   const frame = $('#screen'), device = $('#device'), active = $('#active');
   const W = () => frame.contentWindow, D = () => frame.contentDocument;
   const ui = sel => { try { return D().querySelector(sel); } catch { return null; } };
@@ -31,9 +34,9 @@
   function fit() {
     const st = $('#stage').getBoundingClientRect();
     const padY = bare ? 24 : 30, capH = bare ? 0 : 60;
-    const mm = Math.max(1.3, Math.min((st.height - 2 * padY - capH) / 218, (st.width - 40) / 114, 7));
+    const mm = Math.max(1.3, Math.min((st.height - 2 * padY - capH) / DEV.h, (st.width - 40) / DEV.w, 7));
     device.style.setProperty('--mm', mm + 'px');
-    device.style.setProperty('--s', String(62.1 * mm / 720));
+    device.style.setProperty('--s', String(DEV.aw * mm / DEV.uiw));
   }
   addEventListener('resize', fit); fit();
 
