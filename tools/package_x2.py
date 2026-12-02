@@ -23,7 +23,7 @@ R2 = ROOT / "mechanical" / "renders" / "x2"
 
 README = """# NetScope X2 package
 
-A concept for an 8 inch NetScope handheld: bigger screen, thinner body, and a proposed visual fault locator (VFL).
+A concept for the high-end NetScope handheld (the X2 of the product line): 8 inch screen, thinner body, the SFP+ fiber port, and a proposed visual fault locator (VFL). The X1 is the affordable copper-only model with neither fiber nor VFL.
 **Nothing in this package is built or tested.** It is geometry, pictures and a demo.
 
 Open first: `1-concept-demo/netscope-x2-concept-demo.html` (any current browser, no server, no network).

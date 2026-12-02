@@ -169,10 +169,12 @@ def spec_rows(L: dict, cfg1: dict, cfg2: dict) -> str:
         ("Resolution", "720 &times; 1280", "800 &times; 1280"),
         ("Panel", "Raspberry Pi Touch Display 2", "Waveshare 8-DSI-TOUCH-A (different maker, not checked against the electronics)"),
         ("Battery", "3 &times; 21700 cells", f"{pk['n']} pouch cells, envelope only, no cell chosen"),
-        ("Openings, top end", f"{n_top(cfg1)} (A, microSD, B, SFP+)", f"{n_top(cfg2)} (A, microSD, B, SFP+, VFL)"),
+        ("Openings, top end", f"{n_top(cfg1)} (A, microSD, B)", f"{n_top(cfg2)} (A, microSD, B, SFP+, VFL)"),
+        ("Fiber (SFP+ port, fiber test)", "none: the X1 is copper only", "yes"),
+        ("VFL", "none", "yes (proposed, not designed)"),
         ("Front keys", "8 and power", "9 and power (adds the VFL key)"),
     ]
-    if a["battery"] != "21700" or a["vfl"] or not b["vfl"]:
+    if a["battery"] != "21700" or a["vfl"] or not b["vfl"] or "J32" not in a.get("unfit", {}).get("main", []) or "J32" in b.get("unfit", {}).get("main", []):
         raise SystemExit("build_x2: the X1/X2 table text is out of date with mechanical/variant.py")
     return "\n".join(f"          <tr><th scope=\"row\">{k}</th><td>{x}</td><td>{y}</td></tr>" for k, x, y in rows)
 
@@ -209,7 +211,7 @@ def build(out: Path) -> Path:
     L, cfg2, cfg1 = layout(), viewer_cfg(VIEWER), viewer_cfg(VIEWER_X1)
     if (L["housing"]["w"], L["housing"]["h"], L["housing"]["d"]) != (variant.X2["W"], variant.X2["H"], variant.X2["D"]):
         raise SystemExit("build_x2: mechanical/out/x2/front_layout.json is out of date; run NETSCOPE_VARIANT=x2 python mechanical/front_layout.py")
-    screen = build_screen_x2(BS.snapshot())
+    screen = build_screen_x2(BS.snapshot("x2"))
 
     # Read as text and re-encode: a Windows checkout turns the committed file's LF into CRLF, and the
     # page must come out byte-identical on every platform.

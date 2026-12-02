@@ -34,14 +34,14 @@ What these models are: envelope geometry from the floorplan (box of the part's s
 
 ## 360 degree views and every port (added 2026-11-30)
 
-The housing has **five openings for cables and cards, all on the two ends**. The left and right sides have none; the back has the battery door, six case screw holes and a lanyard hole. Seen from the front, +X is to the right.
+The X1 housing has **four openings for cables and cards, all on the two ends** (Port A, microSD, Port B and USB-C: the X1 is copper only, so there is no SFP+ opening; the table below also lists Port C, the SFP+ opening that the X2 and X0 have and the X1 does not). The left and right sides have none; the back has the battery door, six case screw holes and a lanyard hole. Seen from the front, +X is to the right.
 
 | Where | Opening | x from the centreline | Opening in the model | What it is for (design intent) |
 |---|---|---:|---|---|
 | Top end | Port A, RJ45 | -27.6 mm | 16.6 x 14.0 mm | The test port: wiremap, length and distance to fault, PoE analysis. Continuity testing, not certification |
 | Top end | microSD slot | -8.5 mm | 14.0 x 2.6 mm | An option, not populated on rev A (USB card-reader chip, DNP: `docs/14`) |
 | Top end | Port B, RJ45 | +10.0 mm | 16.6 x 14.0 mm | Uplink on the compute module's own gigabit through a MagJack: inline monitoring, two-ended throughput |
-| Top end | Port C, SFP+ cage | +33.25 mm | 15.1 x 10.4 mm | 10 Gb fiber. The controller choice is still open, so the part is not final |
+| Top end | Port C, SFP+ cage | +33.25 mm | 15.1 x 10.4 mm | 10 Gb fiber. **X2 and X0 only: the X1 has no cage and no opening here** (docs/20). The controller choice is still open, so the part is not final |
 | Bottom end | USB-C | 0 mm | 9.6 x 3.9 mm | Charging (5 V input, no USB PD); the firmware design also shows exported reports as a read-only drive |
 
 | File | What it is |
@@ -49,7 +49,7 @@ The housing has **five openings for cables and cards, all on the two ends**. The
 | `renders/turntable_360.mp4` / `.gif` | 16 s orbit: 30 degrees above, all four sides, then underneath so the back is seen. Port labels show while their end faces the camera and the orbit slows there |
 | `renders/45_port_sheet.png` | One page: both ends labelled, with the table above |
 | `renders/40` to `44` | Top end, top end from above, bottom end, front controls, back (battery door, screws, lanyard hole), all labelled |
-| `viewer/netscope-x1-viewer.html` | One file, opens offline, no server: orbit the model, jump to either end or a port (outline, opening size, what it is for), switch the screen between five real UI screens, X-ray the housing, explode it. About 6 MB (three.js and the model are inside) |
+| `viewer/netscope-x1-viewer.html` | One file, opens offline, no server: orbit the model, jump to either end or a port (outline, opening size, what it is for), switch the screen between four real UI screens, X-ray the housing, explode it. About 6 MB (three.js and the model are inside) |
 
 Regenerate: `python demo/capture_screens.py` (the UI on the display), `python mechanical/render_360.py` (stills and video), `python mechanical/viewer/build.py` (needs node and npm; it installs three.js and esbuild into `mechanical/viewer/node_modules`, which is not committed).
 

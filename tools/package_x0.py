@@ -23,7 +23,7 @@ R0 = ROOT / "mechanical" / "renders" / "x0"
 
 README = """# NetScope X0 package
 
-A concept (rev B) for a NetScope handheld with **no screen**: the X1's main board and every one of its ports in a smaller housing, with one button,
+A concept (rev B) for a NetScope handheld with **no screen**: the line's shared main board and every port of the X2 (SFP+ and VFL included) in a smaller housing, the "X2 lite" of the product line (`4-docs/20-product-line.md` in the repository), with one button,
 a ring of lights and two 21700 cells, used from an Android or iOS phone over Bluetooth LE. **Nothing in this package is built or tested.** It is geometry, pictures, a simulator and an app that has
 only run against that simulator.
 
@@ -51,7 +51,7 @@ buzzer vent. Battery: two 21700 cells, about 36 Wh, which docs/06's method turns
 - **Models** are envelope geometry from the design CAD with the boards not laid out. They are not photographs and not a tolerance study.
   The depth margin at the cells is 0.6 mm, over the button 0.5 mm, and 3.2 mm over R20 (the tallest part behind the main board).
 - **The housing is not narrower than the X1** because the 88 mm boards and the case screws beside them still need 108 mm.
-- **The main board is the X1's,** with the display connectors not fitted. **The button board is new and not designed:** its parts are envelopes and its
+- **The main board is the line's shared board** (the X1 is the same board with the SFP+ parts left off), with the display connectors not fitted. **The button board is new and not designed:** its parts are envelopes and its
   flat-flex pin counts are the X1's.
 - **The battery:** the cells are real 21700 cells; the pack, holder, protection, fuel gauge and harness are not designed. No cell is chosen. The runtime is
   arithmetic on estimates and leaves out an always-on radio and the ring at full brightness.

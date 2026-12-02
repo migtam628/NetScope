@@ -1,0 +1,50 @@
+# The product line: which parts of the main board each model carries.
+#
+# There is ONE main-board design (hardware/netlist/netscope-x1.yaml, hardware/pcb/floorplan.yaml, the KiCad project).
+# It is the superset: every part any model can have.  A model that does not have a feature leaves the parts for it
+# unpopulated (DNP) and the nets that only they used are left unconnected on the processor side.
+#
+#   not_fitted    netlist references that are not populated on this model
+#   bom_without   hardware/bom/bom.csv lines left off this model's bill of materials
+#   nets_unused   nets that lose every part except the processor module / coprocessor when not_fitted are removed
+#   priced        true when tools/cost_rollup.py can price the model from the BOM as it stands
+#
+# Checked by tools/check_netlist.py (the parts and nets exist, nothing is left half-connected) and by
+# firmware/tests/test_product_line.py (this file, mechanical/variant.py and firmware/netscope/profiles.py agree).
+#
+# What this file does NOT say: it is not a second board layout.  Leaving the cage and the 10 Gb controller off does not
+# shrink the board (docs/20 says what a smaller copper-only board would take); and no price is given for anything the BOM
+# does not contain, which includes the VFL (no laser module is chosen), the X2's 8 inch panel and pouch pack, and the
+# X0's button board.
+
+models:
+  x1:
+    name: NetScope X1
+    role: "the affordable model: copper only"
+    display_in: 5
+    fiber: false           # no SFP+ cage, no 10 Gb controller, no fiber test
+    vfl: false             # no visual fault locator
+    not_fitted: [U70, J32]
+    bom_without: [mac_10g, sfp_cage]
+    nets_unused: [PCIE, SFP_XFI, SFP_I2C, SFP_STATUS, SFP_TX_DISABLE, SFP_PWR_EN]
+    priced: true
+  x2:
+    name: NetScope X2
+    role: "the high-end model: everything, on the 8 inch screen"
+    display_in: 8
+    fiber: true
+    vfl: true
+    not_fitted: []
+    bom_without: []
+    nets_unused: []
+    priced: false          # the 8 inch panel and the pouch pack are not chosen; the VFL has no parts in the BOM
+  x0:
+    name: NetScope X0
+    role: "no screen, used from a phone: the X2 lite"
+    display_in: 0
+    fiber: true
+    vfl: true
+    not_fitted: [J1, J2]   # the display connectors, as in mechanical/variant.py
+    bom_without: [display]
+    nets_unused: [DSI, TOUCH_I2C]
+    priced: false          # a new button board and a two-cell pack replace the keypad board and the three-cell pack, none of them priced

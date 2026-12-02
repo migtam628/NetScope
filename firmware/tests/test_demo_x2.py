@@ -137,7 +137,8 @@ def test_touch_ui_is_the_real_engine_output_at_800_px(builder, page):
     assert "#frame { width: 800px !important }" in screen
     assert "<h1>NetScope X2</h1>" in screen and "<h1>NetScope X1</h1>" not in screen
     snap = json.loads(re.search(r"window\.__NS_SNAP__=(\{.*?\});</script>", screen, re.S).group(1).replace("<\\/", "</"))
-    ref = builder.BS.snapshot()
+    ref = builder.BS.snapshot("x2")
+    assert "fiber_dirty" in snap["runs"] and "fiber" in snap["runs"]["healthy"]["tools"]   # the X2 has the SFP+ port
     assert set(snap["runs"]) == set(ref["runs"])
     for sid, run in snap["runs"].items():
         assert run["info"]["device"]["model"] == "NetScope X2 concept (simulated)"

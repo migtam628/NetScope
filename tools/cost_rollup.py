@@ -9,6 +9,8 @@ import csv
 from pathlib import Path
 from urllib.parse import quote_plus
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 QTYS = [("1", "cost_1"), ("10", "cost_10"), ("100", "cost_100"), ("1,000", "cost_1000")]
 SERVICE = {"pcb", "pcb_lower", "assembly", "enclosure", "keypad", "spreader", "hardware", "terminator", "test"}
@@ -21,14 +23,31 @@ def links(mpn: str) -> str:
             f"[Mouser](https://www.mouser.com/c/?q={q})")
 
 
-def main() -> None:
-    with (ROOT / "hardware/bom/bom.csv").open(newline="") as f:
-        rows = list(csv.DictReader(f))
+def totals(rows: list[dict], without: frozenset = frozenset()) -> dict:
+    """Parts, service and option totals at each quantity, leaving off the BOM lines in `without`."""
     tot = {c: {"parts": 0.0, "service": 0.0, "options": 0.0} for _, c in QTYS}
     for r in rows:
+        if r["key"] in without:
+            continue
         group = "options" if r["key"] in OPTIONS else "service" if r["key"] in SERVICE else "parts"
         for _, c in QTYS:
             tot[c][group] += float(r[c]) * int(r["qty"])
+    return tot
+
+
+def grand(t: dict, c: str) -> float:
+    return t[c]["parts"] + t[c]["service"]
+
+
+def main() -> None:
+    with (ROOT / "hardware/bom/bom.csv").open(newline="") as f:
+        rows = list(csv.DictReader(f))
+    models = yaml.safe_load((ROOT / "hardware/variants.yaml").read_text())["models"]
+    fitted_on = {}                       # BOM key -> the models that do not carry it
+    for mid, m in models.items():
+        for key in m["bom_without"]:
+            fitted_on.setdefault(key, []).append(mid.upper())
+    tot = totals(rows)
     status = {s: sum(1 for r in rows if r["mpn_status"] == s and r["key"] not in SERVICE)
               for s in ("known", "candidate", "tbd")}
 
@@ -48,6 +67,44 @@ def main() -> None:
         f"**${tot[c]['parts'] + tot[c]['service']:,.0f}**" for _, c in QTYS) + " |")
     out.append("| Optional (microSD reader, M.2 socket) | " + " | ".join(
         f"+${tot[c]['options']:,.1f}" for _, c in QTYS) + " |")
+    out += ["", "That table is the **reference build**: every line in the BOM, which is the SFP+ board with the 5 inch screen "
+            "(what the X1 was before the product line was split, `docs/20`). The three models are priced below.", "",
+            "## Per model", ""]
+    ref = tot
+    out += ["| | " + " | ".join(q for q, _ in QTYS) + " |", "|---|" + "---:|" * len(QTYS),
+            "| Reference build, every line (SFP+ board, 5 inch screen) | " + " | ".join(f"${grand(ref, c):,.0f}" for _, c in QTYS) + " |"]
+    for mid, m in models.items():
+        if not m["priced"]:
+            continue
+        mt = totals(rows, frozenset(m["bom_without"]))
+        lines = ", ".join(f"`{k}`" for k in m["bom_without"]) or "none"
+        out.append(f"| **{m['name']}**, {m['role']} (reference without {lines}) | " + " | ".join(f"**${grand(mt, c):,.0f}**" for _, c in QTYS) + " |")
+        out.append(f"| Difference from the reference build | " + " | ".join(f"-${grand(ref, c) - grand(mt, c):,.2f}" for _, c in QTYS) + " |")
+        out.append(f"| as a share of the reference | " + " | ".join(f"-{(grand(ref, c) - grand(mt, c)) / grand(ref, c):.1%}" for _, c in QTYS) + " |")
+    ranked = sorted(rows, key=lambda r: -float(r["cost_1"]) * int(r["qty"]))
+    top3 = sum(float(r["cost_1"]) * int(r["qty"]) for r in ranked[:3])
+    top3_names = ", ".join(f"`{r['key']}`" for r in ranked[:3])
+    unpriced = [f"**{m['name']}**" for m in models.values() if not m["priced"]]
+    out += ["",
+            "What this does and does not say about the X1 being cheaper:",
+            "",
+            "- The saving is the two BOM lines the X1 does not fit, the 10 Gb controller (U70) and the SFP+ cage (J32). It is a "
+            "**floor**: the controller's own support parts (its core rails, clock, boot flash, the cage's power switch and the "
+            "passives around them) are not separate lines in this BOM, so they are not subtracted here, and the optical module is "
+            "bought by the technician, not by us.",
+            f"- It is a small share of the unit cost. The cuts the X1 was asked for (cage, VFL, fiber features) take out little "
+            f"BOM: the three biggest lines, {top3_names}, are ${top3:,.0f} of the ${grand(ref, 'cost_1'):,.0f} at one unit, and the fiber "
+            "parts are not among them. The VFL has no line in this BOM at all (no laser module is chosen), so leaving it off saves "
+            "nothing that can be counted yet.",
+            "- Board outline, housing and battery are the reference design's: the X1 is the same board with the parts left off. "
+            "`docs/20` lists what would lower the price further and what each would cost in capability; none is done.",
+            f"- {' and '.join(unpriced)} are not priced: their display, battery pack and button board are not in the BOM "
+            "(or not chosen), and a number would be a guess.",
+            "",
+            "Biggest lines at one unit (the reference build):", "",
+            "| Line | Qty | $ each @1 | $ extended @1 |", "|---|---:|---:|---:|"]
+    for r in ranked[:8]:
+        out.append(f"| {r['key']} ({r['description'].split(',')[0]}) | {r['qty']} | {float(r['cost_1']):.2f} | {float(r['cost_1']) * int(r['qty']):.2f} |")
     out += ["",
             "Not included: injection-mould tooling (budget $25k-$45k for two shells, bumper and "
             "keypad), regulatory testing (FCC Part 15B and battery UN38.3 at minimum; budget "
@@ -60,14 +117,16 @@ def main() -> None:
             f"- **candidate** ({status['candidate']}): believed suitable; confirm against the datasheet.",
             f"- **tbd** ({status['tbd']}): only the requirement is fixed. Selecting these is Phase 2/3 work.", "",
             "## Lines", "",
-            "| Refs | Qty | Description | Manufacturer / MPN | Status | $ @1 | $ @100 | $ @1k | Find | Alternates | Supply risk |",
-            "|---|---:|---|---|---|---:|---:|---:|---|---|---|"]
+            "Every line of the reference build. **Not on** names the models that leave the line off (`hardware/variants.yaml`).", "",
+            "| Refs | Qty | Description | Manufacturer / MPN | Status | $ @1 | $ @100 | $ @1k | Find | Alternates | Supply risk | Not on |",
+            "|---|---:|---|---|---|---:|---:|---:|---|---|---|---|"]
     for r in rows:
         mpn = r["mpn"] if r["mpn"] not in ("TBD", "-") else ""
         find = links(mpn) if mpn and r["mpn_status"] != "tbd" else ""
         out.append(f"| {r['refs']} | {r['qty']} | {r['description']} | {r['manufacturer']} {mpn} | "
                    f"{r['mpn_status']} | {float(r['cost_1']):.2f} | {float(r['cost_100']):.2f} | "
-                   f"{float(r['cost_1000']):.2f} | {find} | {r['alternates']} | {r['lifecycle_risk']} |")
+                   f"{float(r['cost_1000']):.2f} | {find} | {r['alternates']} | {r['lifecycle_risk']} | "
+                   f"{', '.join(fitted_on.get(r['key'], [])) or '-'} |")
     out.append("")
     (ROOT / "docs/14-bom-and-cost.md").write_text("\n".join(out))
     print("per unit:", ", ".join(f"{q}: ${tot[c]['parts'] + tot[c]['service']:,.0f}" for q, c in QTYS),

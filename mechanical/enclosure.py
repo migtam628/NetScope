@@ -63,7 +63,7 @@ CASE_SCREW_L = S["case_screw_l"]
 
 # ---- ports ----------------------------------------------------------------------
 RJ45_W, RJ45_H = 16.6, 14.0           # opening; jack positions come from the floorplan
-SFP_W, SFP_H = 15.1, 10.4             # opening for the SFP+ cage mouth
+SFP_W, SFP_H = 15.1, 10.4             # opening for the SFP+ cage mouth (X2, X0 only: the X1 has no cage)
 USBC_W, USBC_H = 9.6, 3.9
 
 # ---- X0 front panel: one button with a ring of 12 light segments, four lights, a four-segment gauge, a buzzer ------
@@ -137,6 +137,7 @@ def _apply_variant(fp: dict) -> None:
 
 
 _apply_variant(FLOORPLAN)
+HAS_SFP = any(i[0] == "J32" for b in FLOORPLAN["boards"].values() for i in b["place"])   # the SFP+ cage is fitted: Port C exists
 
 
 def _block(z0: float, z1: float) -> cq.Workplane:
@@ -224,7 +225,7 @@ def rear_shell() -> cq.Workplane:
     for x in part_x("J10") + part_x("J11"):
         r = r.cut(cq.Workplane("XY").box(RJ45_W, 12, RJ45_H)
                   .translate((x, H / 2 - 3, RJ45_Z)))
-    for x in part_x("J32"):                       # SFP+ cage mouth
+    for x in part_x("J32"):                       # SFP+ cage mouth (none on the X1: part_x is empty when the cage is not fitted)
         r = r.cut(cq.Workplane("XY").box(SFP_W, 12, SFP_H)
                   .translate((x, H / 2 - 3, Z_PCB_BOTTOM - 9.8 / 2)))
     if HAS_VFL:                                   # VFL output: round opening for a 2.5 mm ferrule adapter

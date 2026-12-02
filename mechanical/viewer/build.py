@@ -62,8 +62,9 @@ PORT_TEXT["VFL"] = ("VFL", "VFL port: visual fault locator", f"visible laser, {'
                     "2.5 mm universal port (SC, ST, FC; an LC cord needs an adapter). Proposed, not designed: the laser module and its "
                     "class, driver, arming and emission indicator are open, and laser safety classification and labelling still have to be done.",
                     "proposed, not designed")
-VARIANT_NOTE = {"x1": "",
-                "x2": " The X2 is a concept derived from the X1: its battery, key switches and one resistor bank are placeholders, "
+VARIANT_NOTE = {"x1": " The X1 is the copper-only model of the line: two RJ45 ports, no SFP+ cage, no VFL. The fiber hardware of the earlier "
+                      "reference design is simply not fitted, so the board outline and housing are unchanged. See docs/20.",
+                "x2": " The X2 is the high-end model, a concept derived from the X1 with the SFP+ port added back: its battery, key switches and one resistor bank are placeholders, "
                       "its 8 inch panel (a different maker from the X1's) is not checked against the electronics, the VFL is proposed, "
                       "and the screen shows the X1's UI widened to 800 px (there is no VFL screen yet). See docs/16.",
                 "x0": " The X0 is a concept derived from the X1 and X2 electronics, with no display: it is used from a phone over Bluetooth LE, "
@@ -99,6 +100,8 @@ def config() -> dict:
     if E.HAS_DISPLAY:
         disp = next(i for i in A.all_items() if i.name == "display_active_area").shape.BoundingBox()
         for sid, label, note in SCREEN_LIST:
+            if sid == "fiber" and not E.HAS_SFP:                       # the X1 has no fiber port, so no fiber screen
+                continue
             shots.append(dict(id=sid, label=label, note=note + " Not a measurement.", src=jpeg_b64(MECH / "renders" / SUB / "screens" / f"{sid}.png")))
         shots.append(dict(id="off", label="Off", note="", src=""))
         screen = dict(x0=disp.xmin, x1=disp.xmax, y0=disp.ymin, y1=disp.ymax, z=disp.zmax)

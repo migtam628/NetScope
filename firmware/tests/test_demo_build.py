@@ -10,8 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from netscope.engine.tools import TOOLS
-from netscope.hal.sim import SCENARIOS
+from netscope.engine.tools import tools_for
+from netscope.hal.sim import scenarios_for
 
 ROOT = Path(__file__).resolve().parents[2]
 DEMO = ROOT / "demo"
@@ -35,9 +35,13 @@ def snap(builder):
 
 
 def test_snapshot_covers_every_scenario_and_tool(snap):
-    assert set(snap["runs"]) == set(SCENARIOS)
+    """The X1 copy: every situation and tool of a copper-only model, and nothing about fiber."""
+    assert snap["profile"] == "x1"
+    assert set(snap["runs"]) == set(scenarios_for("x1"))
+    assert not any(k.startswith("fiber") for k in snap["runs"])
+    assert "fiber" not in {t["id"] for t in snap["tools"]}
     for sid, run in snap["runs"].items():
-        assert set(run["tools"]) == set(TOOLS), sid
+        assert set(run["tools"]) == set(tools_for("x1")), sid
         assert run["autodiag"]["results"], sid
         assert run["info"]["provenance"] == "simulated"
         for tid, variants in run["tools"].items():
@@ -75,7 +79,7 @@ def test_param_keys_match_what_the_ui_sends(builder):
     """The UI sends form values as strings; JavaScript's String(1.0) is '1'."""
     assert builder.js_str(1.0) == "1" and builder.js_str(0.5) == "0.5" and builder.js_str("") == ""
     assert builder.canon({"b": 2, "a": "x", "authorized": True}) == '[["a","x"],["b","2"]]'
-    cable = next(t for t in TOOLS.values() if t.id == "cable")
+    cable = next(t for t in tools_for("x1").values() if t.id == "cable")
     keys = [builder.canon(v["params"]) for v in builder.variants_for(cable)]
     assert '[["length_scale","1"]]' in keys
 
@@ -100,7 +104,7 @@ def test_offline_shim_replays_exactly_what_the_engine_produced(snap, tmp_path):
     assert "crash" not in out, out.get("crash")
     assert out["bad"] == []
     assert out["fallbacks"] == 0                       # every recorded parameter set matched by key
-    assert out["checked"] >= len(SCENARIOS) * len(TOOLS)
+    assert out["checked"] >= len(scenarios_for("x1")) * len(tools_for("x1"))
     assert out["report"]["loaded"] and out["report"]["deleted"] and out["report"]["listed"] == 1
 
 

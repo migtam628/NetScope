@@ -189,23 +189,24 @@ def test_length_calibration_and_scale():
 
 
 def test_fiber_port_diagnoses():
-    ok = run_tool(SimHal("healthy"), "fiber")
+    """On a model with the SFP+ port (X2, X0).  The X1 has none: tests/test_profiles.py."""
+    ok = run_tool(SimHal("healthy", "x2"), "fiber")
     assert ok.status == Status.PASS and "10GBASE-SR 850 nm" in ok.summary
     assert ok.measurements["rx_power_dbm"] == -3.1
     assert any("cannot prove a full" in f for f in ok.findings)     # 10 Gb throughput limit is stated
     assert any("not a calibrated power meter" in f for f in ok.findings)
 
-    dirty = run_tool(SimHal("fiber_dirty"), "fiber")
+    dirty = run_tool(SimHal("fiber_dirty", "x2"), "fiber")
     assert dirty.status == Status.WARNING and any("little margin" in f for f in dirty.findings)
     assert any("Clean both connector" in r for r in dirty.recommendations)
 
-    dark = run_tool(SimHal("fiber_no_light"), "fiber")
+    dark = run_tool(SimHal("fiber_no_light", "x2"), "fiber")
     assert dark.status == Status.FAIL and "no light" in dark.summary
     assert "swap the two fibers" in dark.recommendations[0]
 
-    mism = run_tool(SimHal("fiber_mismatch"), "fiber")
+    mism = run_tool(SimHal("fiber_mismatch", "x2"), "fiber")
     assert mism.status == Status.FAIL and "no link" in mism.summary
     assert any("same speed" in r for r in mism.recommendations)
 
-    empty = run_tool(SimHal("fiber_empty"), "fiber")
+    empty = run_tool(SimHal("fiber_empty", "x2"), "fiber")
     assert empty.status == Status.NOT_TESTED and "No SFP module" in empty.summary

@@ -50,8 +50,9 @@ def ports() -> list[dict]:
         dict(key="A", text="Port A  RJ45 (test port)", x=p("J10"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=0, dx=-4),
         dict(key="SD", text="microSD slot (option)", x=p("J30"), z=E.SD_Z, w=E.SD_SLOT_W, h=E.SD_SLOT_H, face="top", row=1, lvl=1, dx=-2),
         dict(key="B", text="Port B  RJ45 (uplink)", x=p("J11"), z=E.RJ45_Z, w=E.RJ45_W, h=E.RJ45_H, face="top", row=0, lvl=2, dx=4),
-        dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8),
     ]
+    if E.HAS_SFP:                                     # the X1 is copper only: no Port C
+        top.append(dict(key="C", text="Port C  SFP+ cage (10 Gb fiber)", x=p("J32"), z=E.Z_PCB_BOTTOM - 9.8 / 2, w=E.SFP_W, h=E.SFP_H, face="top", row=1, lvl=3, dx=8))
     usb = dict(key="USB", text="USB-C (charging, data)", x=p("J20"), z=E.USBC_Z, w=E.USBC_W, h=E.USBC_H, face="bottom", row=0, lvl=0, dx=0)
     if not E.HAS_VFL:
         return top + [usb]
@@ -362,8 +363,9 @@ def sheet(out_dir: Path):
         ("Top end", "Port A", f"RJ45, the test port: cable test, PoE analysis", size(P["A"])),
         ("", "microSD", "card slot, an option: not populated on rev A (docs/14)", size(P["SD"])),
         ("", "Port B", "RJ45, uplink: inline monitoring, throughput", size(P["B"])),
-        ("", "Port C", "SFP+ cage, 10 Gb fiber (controller choice still open)", size(P["C"])),
     ]
+    if "C" in P:
+        rows.append(("", "Port C", "SFP+ cage, 10 Gb fiber (controller choice still open)", size(P["C"])))
     vfl = ("", "VFL", "visible red laser for tracing fiber, 2.5 mm ferrule (proposed, not designed)", size(P["VFL"])) if "VFL" in P else None
     if vfl and P["VFL"]["face"] == "top":
         rows.append(vfl)

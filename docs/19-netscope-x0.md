@@ -1,6 +1,6 @@
 # 19 - NetScope X0 (concept, rev B)
 
-**Status: a mechanical concept. Nothing has been built, printed or tested.** The X0 has no screen. It is the X1's main board in a smaller housing, driven from a phone over Bluetooth LE ([docs/18](18-phone-app.md), [docs/17](17-ble-protocol.md)). The Bluetooth link and the app have run only against a simulator: no radio, no phone. **Nothing on the front of the X0 has ever been lit**: the button, ring and lights below are a proposal for review.
+**Status: a mechanical concept. Nothing has been built, printed or tested.** The X0 has no screen. It is the "X2 lite" of the line ([docs/20](20-product-line.md)): the main board with the SFP+ port and the VFL kept, in a smaller housing, driven from a phone over Bluetooth LE ([docs/18](18-phone-app.md), [docs/17](17-ble-protocol.md)). The Bluetooth link and the app have run only against a simulator: no radio, no phone. **Nothing on the front of the X0 has ever been lit**: the button, ring and lights below are a proposal for review.
 
 Source: the same `mechanical/` scripts as the X1 and X2, switched by `NETSCOPE_VARIANT=x0` (numbers in `mechanical/variant.py`).
 
@@ -19,12 +19,12 @@ Source: the same `mechanical/` scripts as the X1 and X2, switched by `NETSCOPE_V
 | Runtime, typical day (estimate, docs/06 method) | 10.0 h (54 Wh) | not calculated | **7.8 h** (36 Wh) |
 | Local controls | D-pad and OK (5 keys), Back / Home / Fn, Power | the same + VFL | **one button** |
 | Local indication | four LEDs, buzzer, display | the same | **12-segment ring, four lights, four-segment gauge**, buzzer |
-| Top end | A, microSD (option), B, C (SFP+) | the same + VFL | A, microSD (option), B, C (SFP+) |
+| Top end | A, microSD (option), B (**no SFP+, copper only**) | A, microSD (option), B, C (SFP+) + VFL | A, microSD (option), B, C (SFP+) |
 | Bottom end | USB-C | USB-C | USB-C + **VFL** |
 | Front shell + rear shell + battery door (mass from volume at an assumed 1.15 g/cm3) | 66 + 96 + 17 g | 74 + 112 + 28 g | 53 + 79 + 9 g |
 | Bumper | 61 g | 58 g | 38 g |
 
-Every port the X1 and X2 have is still there. On the housing, two things are new: a 46 x 40 mm shallow recess on the front for the unit's label (name, serial and the QR code the app reads to pair), and the VFL on the bottom end.
+Every port the X2 has is still there (the X1 has no SFP+ port, so it has fewer). On the housing, two things are new: a 46 x 40 mm shallow recess on the front for the unit's label (name, serial and the QR code the app reads to pair), and the VFL on the bottom end.
 
 Against rev A (108 x 164 x 30 mm, 531 cm3): 6 mm shorter, 4 mm thicker, 9 % more volume. The extra depth is what two round 21700 cells need. The runtime in the table is the reason to accept it: rev A's pack was two flat cells of 28 x 46 x 9.5 mm and no capacity was calculated for it; two 21700 cells are the same cells the X1 uses.
 

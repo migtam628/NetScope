@@ -15,6 +15,7 @@ import math
 from ..cable.model import CableModel, simulate_crosstalk, simulate_matrix
 from ..cable.terminator import PAIRS
 from ..net.poe import CLASSES
+from ..profiles import get as get_profile
 from .base import Hal, HalError
 
 SUBNET = "10.20.30."
@@ -70,25 +71,34 @@ SCENARIOS: dict[str, dict] = {
     "poe_sag": dict(title="PoE+ over a long, high-resistance run",
                     cable=dict(length_m=96.0, far_end="equipment"),
                     poe=dict(kind="ieee", cls=4, volts=51.0, loop_ohms=15.0, four_pair=False)),
-    "fiber_dirty": dict(title="Fiber: link up but weak light (dirty connector)",
+    # `needs` names a netscope.profiles feature: the situation exists only on models that have it (the X1 has no fiber port)
+    "fiber_dirty": dict(title="Fiber: link up but weak light (dirty connector)", needs="fiber",
                         fiber=dict(rx=-12.4, link=True)),
-    "fiber_no_light": dict(title="Fiber: no light received (TX/RX swapped or break)",
+    "fiber_no_light": dict(title="Fiber: no light received (TX/RX swapped or break)", needs="fiber",
                            fiber=dict(rx=None, link=False)),
-    "fiber_mismatch": dict(title="Fiber: light but no link (1 Gb far end, 10 Gb module)",
+    "fiber_mismatch": dict(title="Fiber: light but no link (1 Gb far end, 10 Gb module)", needs="fiber",
                            fiber=dict(rx=-4.0, link=False)),
-    "fiber_empty": dict(title="Fiber: no SFP module fitted", fiber=None),
+    "fiber_empty": dict(title="Fiber: no SFP module fitted", needs="fiber", fiber=None),
 }
+
+
+def scenarios_for(profile) -> dict[str, dict]:
+    """The situations a model can be put in: those that need no optional hardware or whose hardware it has."""
+    prof = get_profile(profile)
+    return {k: v for k, v in SCENARIOS.items() if prof.has(v.get("needs"))}
+
 
 PAIR_LETTER = dict(zip(PAIRS, "ABCD"))
 TDR_JITTER = dict(A=-0.4, B=0.4, C=0.3, D=-0.3)  # fixed, so results are repeatable
 
 
 class SimHal(Hal):
-    model = "NetScope X1 (simulator)"      # a variant's simulated unit may name itself (netscope.ble.simserver does)
     name = "sim"
     provenance = "simulated"
 
-    def __init__(self, scenario: str = "healthy"):
+    def __init__(self, scenario: str = "healthy", profile="x1"):
+        self.profile = get_profile(profile)
+        self.model = f"{self.profile.model} (simulator)"
         self.set_scenario(scenario)
 
     def set_scenario(self, scenario: str) -> None:
@@ -104,7 +114,8 @@ class SimHal(Hal):
 
     # -- device ------------------------------------------------------------
     def device_info(self) -> dict:
-        return dict(model=self.model, serial="SIM-000001", hw_rev="sim")
+        return dict(model=self.model, serial="SIM-000001", hw_rev="sim",
+                    profile=self.profile.id, features=self.profile.features)
 
     def battery(self) -> dict:
         return dict(percent=78, voltage_v=3.87, current_ma=-950, temp_c=31.5, health_pct=97,

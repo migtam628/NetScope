@@ -10,6 +10,8 @@ is never papered over with made-up data.  The base class supports nothing.
 """
 from __future__ import annotations
 
+from ..profiles import Profile, get as get_profile
+
 
 class HalError(Exception):
     """A measurement was attempted and failed."""
@@ -26,10 +28,11 @@ def _no(what: str):
 class Hal:
     name = "none"
     provenance = "none"  # simulated | host | hardware
+    profile: Profile = get_profile("x1")   # which model this is: decides the tools and menu entries (netscope/profiles.py)
 
     # -- device ------------------------------------------------------------
     def device_info(self) -> dict:
-        """model, serial, hw_rev"""
+        """model, serial, hw_rev, profile, features"""
         _no("Device information")
 
     def battery(self) -> dict:

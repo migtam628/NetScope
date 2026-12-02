@@ -12,6 +12,8 @@ can be checked now and that matter most later:
     LINE or POE net
   * FAIL-SAFE: with the relays unpowered, every cable conductor reaches the
     isolation transformer and nothing else
+  * PRODUCT LINE (hardware/variants.yaml): the parts a model does not fit exist,
+    its BOM lines are exactly those parts, and leaving them off strands no net
 
 Exit status is non-zero on any violation.  Usage: tools/check_netlist.py
 """
@@ -27,6 +29,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 NETLIST = ROOT / "hardware/netlist/netscope-x1.yaml"
 BOM = ROOT / "hardware/bom/bom.csv"
+VARIANTS = ROOT / "hardware/variants.yaml"
 PROTECTED = ("M1", "U40")  # processor, coprocessor
 
 
@@ -115,11 +118,53 @@ def check(netlist: dict, bom_rows: list[dict]) -> list[str]:
     return errs
 
 
+def check_variants(netlist: dict, bom_rows: list[dict], variants: dict) -> list[str]:
+    """The main board is one design; each model leaves some parts unpopulated.  Check that doing so is coherent."""
+    errs: list[str] = []
+    comps, nets = netlist["components"], netlist["nets"]
+    bom = {r["key"]: r for r in bom_rows}
+    for mid, m in variants["models"].items():
+        unfit, listed = set(m["not_fitted"]), set(m["nets_unused"])
+        for ref in unfit - set(comps):
+            errs.append(f"{mid}: not_fitted {ref} is not a netlist component")
+        for key in m["bom_without"]:
+            if key not in bom:
+                errs.append(f"{mid}: bom_without '{key}' is not a BOM line")
+            elif not set(bom[key]["refs"].split()) <= unfit:
+                errs.append(f"{mid}: BOM line '{key}' ({bom[key]['refs']}) is dropped but not all of its parts are in not_fitted")
+        for ref in unfit:                                    # every unpopulated part's BOM line must be dropped
+            key = comps.get(ref, {}).get("bom")
+            if key and key not in m["bom_without"]:
+                errs.append(f"{mid}: {ref} is not fitted but its BOM line '{key}' is not in bom_without")
+        touched = set()
+        for net in nets:
+            if not unfit & {n.split(".", 1)[0] for n in net["nodes"]}:
+                continue
+            touched.add(net["name"])
+            rest = [n for n in net["nodes"] if n.split(".", 1)[0] not in unfit]
+            if net["name"] in listed:
+                stray = [n for n in rest if n.split(".", 1)[0] not in PROTECTED]
+                if stray:
+                    errs.append(f"{mid}: net {net['name']} is listed as unused but still reaches {stray}")
+            elif len(rest) < 2:
+                errs.append(f"{mid}: leaving {sorted(unfit)} off strands net {net['name']} ({len(rest)} node left) "
+                            "and it is not in nets_unused")
+        for name in listed - touched:
+            errs.append(f"{mid}: net {name} is in nets_unused but no unfitted part is on it")
+        fiber = not ({"U70", "J32"} & unfit)
+        if bool(m["fiber"]) != fiber:
+            errs.append(f"{mid}: fiber is {m['fiber']} but U70/J32 are {'fitted' if fiber else 'not fitted'}")
+        if ({"U70", "J32"} & unfit) and ({"U70", "J32"} - unfit):
+            errs.append(f"{mid}: the 10 Gb controller and the SFP+ cage must be fitted or left off together")
+    return errs
+
+
 def main() -> int:
     netlist = yaml.safe_load(NETLIST.read_text())
     with BOM.open(newline="") as f:
         rows = list(csv.DictReader(f))
     errs = check(netlist, rows)
+    errs += check_variants(netlist, rows, yaml.safe_load(VARIANTS.read_text()))
     n_nodes = sum(len(n["nodes"]) for n in netlist["nets"])
     print(f"{len(netlist['components'])} components, {len(netlist['nets'])} nets, "
           f"{n_nodes} nodes, {len(rows)} BOM rows")

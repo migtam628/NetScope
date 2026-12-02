@@ -25,9 +25,9 @@ sys.path.insert(0, str(ROOT / "firmware"))
 
 from netscope import __version__  # noqa: E402
 from netscope.engine import autodiag  # noqa: E402
-from netscope.engine.tools import TOOLS, run_tool  # noqa: E402
+from netscope.engine.tools import run_tool, tools_for  # noqa: E402
 from netscope.hal.base import HalError, HalUnsupported  # noqa: E402
-from netscope.hal.sim import SCENARIOS, SimHal  # noqa: E402
+from netscope.hal.sim import SimHal, scenarios_for  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
 UI = ROOT / "firmware" / "ui"
@@ -84,16 +84,16 @@ def _same(a: dict, b: dict) -> bool:
     return strip(a) == strip(b)
 
 
-def entries_for(sid: str, tool) -> list[dict]:
+def entries_for(sid: str, tool, profile: str = "x1") -> list[dict]:
     """Every parameter set the UI sends, run twice: on a port with no IP configuration yet and on one
     that has a DHCP lease, because tools such as 'ping gateway' answer differently.  Where the two
     runs agree one entry (net = None) serves both states.  `sets_net` says the run leaves the port
     configured, so the offline copy can move to the leased state the way the live simulator does."""
     out = []
     for v in variants_for(tool):
-        fresh_hal = SimHal(sid)
+        fresh_hal = SimHal(sid, profile)
         fresh = run_one(fresh_hal, tool.id, v["params"])
-        leased_hal = SimHal(sid)
+        leased_hal = SimHal(sid, profile)
         leased_hal.dhcp_discover()
         leased = run_one(leased_hal, tool.id, v["params"])
         head = dict(key=canon(v["params"]), default=v["default"],
@@ -105,10 +105,13 @@ def entries_for(sid: str, tool) -> list[dict]:
     return out
 
 
-def snapshot() -> dict:
+def snapshot(profile: str = "x1") -> dict:
+    """What the engine does for each situation on one model.  The X1 has no fiber port, so its copy has no fiber
+    tool and no fiber situation; the X2 copy (demo/build_x2.py) has both."""
+    tools, scenarios = tools_for(profile), scenarios_for(profile)
     runs = {}
-    for sid in SCENARIOS:
-        hal = SimHal(sid)
+    for sid in scenarios:
+        hal = SimHal(sid, profile)
         try:
             device = hal.device_info()
         except HalUnsupported:
@@ -119,17 +122,17 @@ def snapshot() -> dict:
             battery = None
         info = dict(version=__version__, provenance=hal.provenance, backend=hal.name,
                     ai_configured=False, device=device, battery=battery)
-        ad_hal = SimHal(sid)
+        ad_hal = SimHal(sid, profile)
         autodiag_result = autodiag.run(ad_hal)
-        runs[sid] = dict(info=info, tools={t.id: entries_for(sid, t) for t in TOOLS.values()},
+        runs[sid] = dict(info=info, tools={t.id: entries_for(sid, t, profile) for t in tools.values()},
                          autodiag=autodiag_result, autodiag_sets_net=bool(ad_hal.net))
     return dict(
-        version=__version__,
+        version=__version__, profile=profile,
         plan=[dict(id=k, title=t) for k, t in autodiag.STEPS],
         tools=[dict(id=t.id, title=t.title, category=t.category, disruptive=t.disruptive,
                     params=[dict(name=n, type=ty, default=df) for n, ty, df in t.params])
-               for t in TOOLS.values()],
-        scenarios=[dict(id=k, title=v["title"]) for k, v in SCENARIOS.items()],
+               for t in tools.values()],
+        scenarios=[dict(id=k, title=v["title"]) for k, v in scenarios.items()],
         runs=runs)
 
 
@@ -177,8 +180,8 @@ def build_screen(snap: dict) -> str:
     return page
 
 
-def build(out: Path) -> Path:
-    snap = snapshot()
+def build(out: Path, profile: str = "x1") -> Path:
+    snap = snapshot(profile)
     screen = build_screen(snap)
     shell = (WEB / "index.html").read_text(encoding="utf-8")
     css = (WEB / "shell.css").read_text(encoding="utf-8")

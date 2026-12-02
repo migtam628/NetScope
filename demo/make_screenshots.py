@@ -71,8 +71,7 @@ async def shots(pg, out: Path) -> list[tuple[str, str]]:
     await pg.wait_for_function("document.querySelector('#last')?.innerText.includes('PoE')", timeout=15000)
     await take("09_poe_load_test", "PoE load test: voltage under load", 1200)
 
-    await scenario("fiber_dirty", "fiber")
-    await take("10_fiber_test", "Fiber Test: module and light level")
+    # (no 10: the fiber test was here.  The X1 is copper only and has no Fiber Test; the X2 demo has its own screens.)
 
     await scenario("healthy", None)
     await tile("network"); await settle(pg, 400)
@@ -171,7 +170,7 @@ async def run(a) -> None:
                             "-crf", "28", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(out / "tour.mp4")], check=True)
             shutil.rmtree(tmp, ignore_errors=True)
     pick = ["01_home", "04_auto_diagnose_pass", "03_auto_diagnose_dns_fault", "05_cable_open_pair",
-            "08_poe_analyzer", "10_fiber_test", "12_wifi_analyzer", "14_report_saved"]
+            "08_poe_analyzer", "09_poe_load_test", "12_wifi_analyzer", "14_report_saved"]
     montage(out, made, pick)
     for stem, _ in made:
         squeeze(out / f"{stem}.png")

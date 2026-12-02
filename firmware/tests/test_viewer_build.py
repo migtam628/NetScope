@@ -15,8 +15,9 @@ ROOT = Path(__file__).resolve().parents[2]
 MECH = ROOT / "mechanical"
 
 VARIANTS = {
+    # the X1 is copper only: no Port C, no fiber screen (docs/20)
     "x1": dict(viewer=MECH / "viewer" / "netscope-x1-viewer.html", glb=MECH / "out" / "netscope_x1_assembled.glb",
-               keys=["A", "SD", "B", "C", "USB"], top=4, label="NetScope X1", spec="108 &times; 212 &times; 40 mm &middot; 5 in screen"),
+               keys=["A", "SD", "B", "USB"], top=3, label="NetScope X1", spec="108 &times; 212 &times; 40 mm &middot; 5 in screen"),
     "x2": dict(viewer=MECH / "viewer" / "netscope-x2-viewer.html", glb=MECH / "out" / "x2" / "netscope_x2_assembled.glb",
                keys=["A", "SD", "B", "C", "VFL", "USB"], top=5, label="NetScope X2", spec="138.5 &times; 263 &times; 31 mm &middot; 8 in screen"),
     # the X0 has no display, so its viewer carries no screen captures; the VFL is on the bottom end beside USB-C
@@ -58,7 +59,10 @@ def test_viewer_lists_exactly_the_real_openings(v):
     assert sum(p["face"] == "top" for p in cfg["ports"]) == VARIANTS[v]["top"]
     text = " ".join(p["detail"] + p["status"] for p in cfg["ports"]).lower()
     assert "not populated on rev a" in text, "the microSD slot is an option"
-    assert "undecided" in text or "still open" in text, "port C's controller is not chosen"
+    if "C" in VARIANTS[v]["keys"]:
+        assert "undecided" in text or "still open" in text, "port C's controller is not chosen"
+    else:
+        assert "sfp" not in text and "fiber" not in text, "the X1 is copper only: nothing in its viewer may mention a fiber port"
 
 
 @pytest.mark.parametrize("v", VARIANTS)

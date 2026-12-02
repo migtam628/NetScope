@@ -31,6 +31,7 @@ import urllib.error
 import urllib.request
 
 from ..net import parsers, speedtest
+from ..profiles import get as get_profile
 from . import coproc as cp
 from .base import Hal, HalError, HalUnsupported
 
@@ -59,7 +60,8 @@ class LinuxHal(Hal):
 
     def __init__(self, iface: str = "eth0", wlan: str | None = "wlan0",
                  coproc_path: str | None = None, fiber_iface: str | None = None,
-                 sfp_i2c_bus: int | None = None):
+                 sfp_i2c_bus: int | None = None, profile="x1"):
+        self.profile = get_profile(profile)
         self.iface, self.wlan = iface, wlan
         self.fiber_iface, self.sfp_i2c_bus = fiber_iface, sfp_i2c_bus
         self.mcu: cp.Coproc | None = None
@@ -91,8 +93,9 @@ class LinuxHal(Hal):
                 break
             except OSError:
                 continue
-        return dict(model="NetScope X1" if self.mcu else "Linux host (no front end)",
-                    serial=serial_no, hw_rev="A (unverified)" if self.mcu else None)
+        return dict(model=self.profile.model if self.mcu else "Linux host (no front end)",
+                    serial=serial_no, hw_rev="A (unverified)" if self.mcu else None,
+                    profile=self.profile.id, features=self.profile.features)
 
     def battery(self) -> dict:
         return cp.unpack_battery(self._need_mcu("Battery monitoring").request(cp.CMD_BATTERY))

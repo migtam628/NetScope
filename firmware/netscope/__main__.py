@@ -21,9 +21,12 @@ MARK = {"PASS": "[PASS]", "FAIL": "[FAIL]", "WARNING": "[WARN]", "NOT_TESTED": "
 def make_hal(args):
     if args.hal == "linux":
         from .hal.linux import LinuxHal
-        return LinuxHal(args.iface, args.wlan, args.coproc, args.fiber_iface, args.sfp_bus)
-    from .hal.sim import SimHal
-    return SimHal(args.scenario)
+        return LinuxHal(args.iface, args.wlan, args.coproc, args.fiber_iface, args.sfp_bus, profile=args.profile)
+    from .hal.sim import SimHal, scenarios_for
+    if args.scenario not in scenarios_for(args.profile):
+        raise SystemExit(f"scenario '{args.scenario}' is not available on the {args.profile.upper()} "
+                         "(it needs hardware that model does not have)")
+    return SimHal(args.scenario, args.profile)
 
 
 def _value(text: str):
@@ -43,8 +46,9 @@ def print_result(r: dict) -> None:
 
 def cmd_run(args) -> int:
     from .engine import autodiag
-    from .engine.tools import TOOLS, run_tool
+    from .engine.tools import run_tool, tools_for
     hal = make_hal(args)
+    TOOLS = tools_for(hal.profile)
     if args.tool == "autodiag":
         out = autodiag.run(hal)
     elif args.tool in TOOLS:
@@ -60,7 +64,7 @@ def cmd_run(args) -> int:
     if args.json:
         print(json.dumps(out, indent=2))
     else:
-        print(f"NetScope X1 {__version__}  data source: {', '.join(out['provenance'])}")
+        print(f"{hal.profile.model} {__version__}  data source: {', '.join(out['provenance'])}")
         for r in out["results"]:
             print_result(r)
         print(f"OVERALL: {out['overall']}")
@@ -87,15 +91,17 @@ def cmd_serve(args) -> int:
         return 2
     hal = make_hal(args)
     app = make_app(hal, ReportStore(args.reports), ui)
-    print(f"NetScope X1 {__version__}  backend: {hal.name}  data source: {hal.provenance}")
+    print(f"{hal.profile.model} {__version__}  backend: {hal.name}  data source: {hal.provenance}")
     print(f"Open http://{args.host}:{args.port}/")
     web.run_app(app, host=args.host, port=args.port, print=None)
     return 0
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="netscope", description=f"NetScope X1 engine {__version__}")
+    p = argparse.ArgumentParser(prog="netscope", description=f"NetScope engine {__version__}")
     p.add_argument("--hal", choices=["sim", "linux"], default="sim")
+    p.add_argument("--profile", choices=["x1", "x2", "x0"], default="x1",
+                   help="which model this is: x1 copper only, x2 full (SFP+ fiber, VFL), x0 no screen (default x1)")
     p.add_argument("--scenario", default="healthy", help="simulator scenario (see 'scenarios')")
     p.add_argument("--iface", default="eth0", help="test-port interface (linux backend)")
     p.add_argument("--wlan", default="wlan0", help="Wi-Fi interface (linux backend)")
@@ -121,8 +127,8 @@ def main(argv: list[str] | None = None) -> int:
 
     args = p.parse_args(argv)
     if args.command == "scenarios":
-        from .hal.sim import SCENARIOS
-        for k, v in SCENARIOS.items():
+        from .hal.sim import scenarios_for
+        for k, v in scenarios_for(args.profile).items():
             print(f"{k:14} {v['title']}")
         return 0
     return cmd_serve(args) if args.command == "serve" else cmd_run(args)

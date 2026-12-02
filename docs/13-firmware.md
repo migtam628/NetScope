@@ -1,5 +1,9 @@
 # 13 - Firmware and software
 
+## Models (profiles)
+
+One engine, one touch UI and one API serve all three models of the line ([docs/20](20-product-line.md)). `netscope/profiles.py` says which optional hardware a model has: the **X1** is copper only (no SFP+ port, no VFL), the **X2** has everything, the **X0** has no screen and keeps the X2's ports. A tool can declare `requires="fiber"`; the engine then lists it, accepts it as a job and runs it only on a model that has the port. Elsewhere it returns NOT_TESTED with the reason. The simulator offers only the situations a model can show, and the touch UI draws a menu row only for tools the engine lists. Choose a model with `--profile x1|x2|x0` (default `x1`) on `python -m netscope` and `demo/serve.py`. The VFL has no firmware: nothing drives it yet.
+
 ## Run it now (no hardware)
 
 ```

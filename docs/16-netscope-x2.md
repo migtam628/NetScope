@@ -1,6 +1,6 @@
 # 16 - NetScope X2 (concept)
 
-**Status: a mechanical concept. Nothing has been built, printed or tested.** The X2 is the X1 with an 8 inch display, a thinner body and a visual fault locator (VFL) port. The electronics are the X1's: same two boards, same parts, same three ports. What the new housing and the new display force on those boards is listed below and is **not designed**.
+**Status: a mechanical concept. Nothing has been built, printed or tested.** The X2 is the **high-end model** of the line ([docs/20](20-product-line.md)): the reference board with everything fitted (both copper ports, the SFP+ fiber port and the fiber test) under an 8 inch display in a thinner body, plus a visual fault locator (VFL) port. The electronics are the reference design's: same two boards, same parts, same three ports. The X1 is the copper-only, affordable model; this file compares the X2 with it. What the new housing and the new display force on those boards is listed below and is **not designed**.
 
 Source: the same `mechanical/` scripts as the X1, switched by `NETSCOPE_VARIANT=x2` (numbers in `mechanical/variant.py`). The X1 outputs were checked to be unchanged by the refactor (every part volume, bounding box, key position and boss position identical before and after).
 
@@ -16,7 +16,8 @@ Source: the same `mechanical/` scripts as the X1, switched by `NETSCOPE_VARIANT=
 | Key switches | 9.5 mm | 7.5 mm assumed |
 | Case screws | M2.5 x 25 | M2.5 x 16 |
 | Shell masses (from volume) | 66 + 96 + 17 g, bumper 61 g | 74 + 112 + 28 g, bumper 58 g |
-| Ports | A, microSD (option), B, C on the top end; USB-C on the bottom | the same, plus **VFL** on the top end |
+| Ports | A, microSD (option), B on the top end; USB-C on the bottom. **No SFP+ port** (copper only) | A, microSD (option), B and **C (SFP+)** on the top end, plus **VFL**; USB-C on the bottom |
+| Fiber test, VFL | none | both (the VFL is proposed, not designed) |
 | Extra key | none | **VFL key** on the front, with the Back / Home / Fn keys |
 
 **Why this screen fits in so little body.** The Raspberry Pi panels have wide dead borders (the 7 inch one is 120 mm wide for an 87 mm picture). The Waveshare 8 inch has 5.4 mm borders: its cover glass is 119.0 x 194.0 mm for a 108.24 x 172.82 mm picture, so it is no wider than the 7 inch Raspberry Pi module and only 5 mm taller. The housing stays 138.5 mm wide, so the ports and the VFL keep their positions; it grew from 258 to 263 mm so the LED row clears the longer module, and from 30 to 31 mm so the module body (7.4 mm) leaves the same margin over the jacks.

@@ -72,8 +72,7 @@ class SimUnit:
         return label_payload(self.unit_id, self.store.provisioning)
 
     async def start_engine(self) -> None:
-        hal = SimHal(self.scenario)
-        hal.model = "NetScope X0 (simulator)"
+        hal = SimHal(self.scenario, "x0")
         app = make_app(hal, rstore.ReportStore(Path(self.reports_dir)), UI_DIR)
         self._runner = web.AppRunner(app)
         await self._runner.setup()

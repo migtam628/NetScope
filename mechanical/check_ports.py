@@ -52,8 +52,28 @@ def main() -> int:
     if voids:
         fails.append(f"{voids} void probes on the side walls: there is an opening that is not labelled")
 
+    # end walls: probe the whole width of the top and bottom ends at the heights the ports use.  Any void that is not
+    # inside a labelled opening (with a 1 mm margin) is an opening nobody labelled.  On the copper-only X1 this is what
+    # proves the old Port C cut-out is gone, not just left out of the list.
+    stray = []
+    for face in ("top", "bottom"):
+        s_ = 1 if face == "top" else -1
+        mine = [p for p in R3.ports() if p["face"] == face]
+        zs = sorted({round(z, 1) for z in [E.Z_PCB_BOTTOM - 9.8 / 2, E.RJ45_Z, E.USBC_Z, E.VFL_Z, E.SD_Z]})
+        for xi in range(int(-E.W / 2 + 12), int(E.W / 2 - 12) + 1, 2):
+            for z in zs:
+                if inside(float(xi), s_ * (E.H / 2 - 1.0), z):
+                    continue
+                if not any(abs(xi - p["x"]) <= p["w"] / 2 + 1.0 and abs(z - p["z"]) <= p["h"] / 2 + 1.0 for p in mine):
+                    stray.append((face, xi, z))
+    rows.append(f"end walls: {len(stray)} void probes outside every labelled opening (expect 0)")
+    if stray:
+        fails.append(f"{len(stray)} void probes on the end walls outside any labelled opening, e.g. {stray[0]}")
+    if not E.HAS_SFP and any(p["key"] == "C" for p in R3.ports()):
+        fails.append("Port C is listed but the SFP+ cage is not fitted")
+
     print("\n".join(rows))
-    print("FAIL: " + "; ".join(fails) if fails else "OK: labelled openings match the housing; no side ports")
+    print("FAIL: " + "; ".join(fails) if fails else "OK: labelled openings match the housing; no side ports; no unlabelled end-wall openings")
     return 1 if fails else 0
 
 

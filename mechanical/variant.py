@@ -1,10 +1,16 @@
-"""Product variants of the housing model: the X1 (rev A concept), the X2 (8 inch display, thinner body, VFL) and the X0 (no display).
+"""Product variants of the housing model, the three models of the line (docs/20-product-line.md):
+
+    X1   copper only, 5 inch display: two RJ45 ports, no SFP+ cage, no VFL.  The affordable model.
+    X2   the high-end model: 8 inch display, thinner body, SFP+ fiber port and VFL on top of everything the X1 has.
+    X0   no display, used from a phone over Bluetooth; the X2's ports in a smaller body ("X2 lite").
 
     NETSCOPE_VARIANT=x2 python mechanical/enclosure.py     # default is x1
 
 Everything in mechanical/ reads its numbers through enclosure.py, which reads them from here, so one set of
-scripts builds either product.  The X1 numbers are the ones the X1 model has always used; changing nothing
-here for "x1" must leave every X1 part identical (the X1 outputs in out/ are committed).
+scripts builds any of the three.  The housing, boards and cells of the X1 are the earlier SFP+ reference design's;
+what changed is that the SFP+ cage (J32) and its 10 Gb controller (U70) are not fitted, so the top end has no
+Port C opening.  The board outline is the same: removing the cage does not shrink the board, a smaller copper-only
+board would be a new layout (docs/20).
 
 X2 STATUS: a mechanical concept derived from the X1 and one maker's drawing.  The electronics are the X1's:
 same two boards, same parts, same ports.  What the X2 forces on them is listed in docs/16-netscope-x2.md and
@@ -16,7 +22,7 @@ import os
 
 NAME = os.environ.get("NETSCOPE_VARIANT", "x1").strip().lower()
 
-# ---- X1: 5 inch Raspberry Pi Touch Display 2, three 21700 cells --------------------------------------------
+# ---- X1 (copper only): 5 inch Raspberry Pi Touch Display 2, three 21700 cells --------------------------------
 X1 = dict(
     name="x1", label="NetScope X1",
     W=108.0, H=212.0, D=40.0, Z_SPLIT=6.0,
@@ -26,9 +32,10 @@ X1 = dict(
     bumper=(30.0, -4.0),                          # band height, centre Z
     sw_h=9.5, case_screw_l=25.0,
     part_height={}, extra_parts=[], vfl=False,
+    unfit={"main": ["U70", "J32"]},                 # copper only: no 10 Gb controller, no SFP+ cage, so no Port C opening
 )
 
-# ---- X2: 8 inch Waveshare 8-DSI-TOUCH-A (800 x 1280, DSI, 10-point touch), flat pouch pack, 31 mm deep ----
+# ---- X2 (high-end, everything): 8 inch Waveshare 8-DSI-TOUCH-A (800 x 1280, DSI, 10-point touch), flat pouch pack, 31 mm deep ----
 # Display figures are from the maker's drawing (8-DSI-LCD-A-Size-20251025.pdf): cover glass 119.00 x 194.00 mm,
 # visible area 108.24 x 172.82 mm, 7.40 mm from the front of the glass to the back of the body, 11.60 mm with the
 # four rear posts (4.2 mm; the posts themselves are not modelled).  Thin borders (5.4 mm at the sides) are why this

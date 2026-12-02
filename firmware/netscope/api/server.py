@@ -17,9 +17,9 @@ from aiohttp import web
 
 from .. import __version__
 from ..engine import autodiag, cloud_ai, rules
-from ..engine.tools import TOOLS, run_tool
+from ..engine.tools import run_tool, tools_for
 from ..hal.base import Hal, HalError, HalUnsupported
-from ..hal.sim import SCENARIOS, SimHal
+from ..hal.sim import SCENARIOS, SimHal, scenarios_for
 from ..models import TestResult
 from ..reports import store as rstore
 
@@ -28,6 +28,7 @@ MAX_JOBS = 50
 
 def make_app(hal: Hal, reports: rstore.ReportStore, ui_dir: Path) -> web.Application:
     app = web.Application(client_max_size=4 * 1024 * 1024)
+    available = tools_for(hal.profile)      # what this model can run: no fiber tool on a model without the port
     pool = ThreadPoolExecutor(max_workers=1)  # one measurement at a time: one test port
     jobs: dict[str, dict] = {}
     ids = itertools.count(1)
@@ -51,7 +52,7 @@ def make_app(hal: Hal, reports: rstore.ReportStore, ui_dir: Path) -> web.Applica
     async def tools(_):
         return j([dict(id=t.id, title=t.title, category=t.category, disruptive=t.disruptive,
                        params=[dict(name=n, type=ty, default=df) for n, ty, df in t.params])
-                  for t in TOOLS.values()])
+                  for t in available.values()])
 
     def _work(job: dict, tool_id: str, params: dict) -> None:
         try:
@@ -73,7 +74,7 @@ def make_app(hal: Hal, reports: rstore.ReportStore, ui_dir: Path) -> web.Applica
     async def start_job(req: web.Request):
         body = await req.json()
         tool_id = body.get("tool")
-        if tool_id != "autodiag" and tool_id not in TOOLS:
+        if tool_id != "autodiag" and tool_id not in available:
             return j(dict(error=f"unknown tool '{tool_id}'"), 400)
         jid = str(next(ids))
         jobs[jid] = dict(id=jid, tool=tool_id, state="running", current=None, steps=[],
@@ -143,13 +144,16 @@ def make_app(hal: Hal, reports: rstore.ReportStore, ui_dir: Path) -> web.Applica
         if not isinstance(hal, SimHal):
             return j(dict(current=None, scenarios=[]))
         return j(dict(current=hal.scenario,
-                      scenarios=[dict(id=k, title=v["title"]) for k, v in SCENARIOS.items()]))
+                      scenarios=[dict(id=k, title=v["title"]) for k, v in scenarios_for(hal.profile).items()]))
 
     async def set_scenario(req: web.Request):
         if not isinstance(hal, SimHal):
             return j(dict(error="scenarios exist only in the simulator"), 400)
+        sid = (await req.json()).get("id", "")
+        if sid in SCENARIOS and sid not in scenarios_for(hal.profile):
+            return j(dict(error=f"scenario '{sid}' needs hardware the {hal.profile.model} does not have"), 400)
         try:
-            hal.set_scenario((await req.json()).get("id", ""))
+            hal.set_scenario(sid)
         except KeyError as e:
             return j(dict(error=str(e)), 400)
         return j(dict(current=hal.scenario))

@@ -24,18 +24,18 @@ from aiohttp import web  # noqa: E402
 
 from netscope import __version__  # noqa: E402
 from netscope.api.server import make_app  # noqa: E402
-from netscope.hal.sim import SCENARIOS, SimHal  # noqa: E402
+from netscope.hal.sim import SimHal, scenarios_for  # noqa: E402
 from netscope.reports.store import ReportStore  # noqa: E402
 
 WEB = Path(__file__).resolve().parent / "web"
 UI = ROOT / "firmware" / "ui"
 
 
-def make_demo_app(scenario: str = "healthy", reports: Path | str | None = None) -> web.Application:
-    if scenario not in SCENARIOS:
-        raise SystemExit(f"unknown scenario '{scenario}' (try: {', '.join(SCENARIOS)})")
+def make_demo_app(scenario: str = "healthy", reports: Path | str | None = None, profile: str = "x1") -> web.Application:
+    if scenario not in scenarios_for(profile):
+        raise SystemExit(f"unknown scenario '{scenario}' for the {profile.upper()} (try: {', '.join(scenarios_for(profile))})")
     store = ReportStore(reports or tempfile.mkdtemp(prefix="netscope-demo-"))
-    app = make_app(SimHal(scenario), store, UI)
+    app = make_app(SimHal(scenario, profile), store, UI)
 
     async def shell(_):
         return web.FileResponse(WEB / "index.html", headers={"Cache-Control": "no-store"})
@@ -54,9 +54,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--port", type=int, default=8090)
     p.add_argument("--scenario", default="healthy", help="starting situation (see: python -m netscope scenarios)")
     p.add_argument("--reports", default=None, help="where saved reports go (default: a temporary directory)")
+    p.add_argument("--profile", choices=["x1", "x2", "x0"], default="x1", help="which model to simulate (default x1: copper only)")
     a = p.parse_args(argv)
-    app = make_demo_app(a.scenario, a.reports)
-    print(f"NetScope X1 {__version__} interactive demo (simulated data)")
+    app = make_demo_app(a.scenario, a.reports, a.profile)
+    print(f"NetScope {a.profile.upper()} {__version__} interactive demo (simulated data)")
     print(f"  device + controls:  http://{a.host}:{a.port}/demo/")
     print(f"  plain touch screen: http://{a.host}:{a.port}/")
     web.run_app(app, host=a.host, port=a.port, print=None)

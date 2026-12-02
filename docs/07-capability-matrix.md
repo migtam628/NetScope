@@ -61,7 +61,9 @@ Nothing in this table is hardware-verified, because no hardware has been built.
 | Speed test, LAN (all variants) | iperf3 endpoint | SIM + HOST-IO | NET-12 | The same iperf3 code as Throughput; the Speed Test screen asks before running it |
 | Packet capture | tcpdump | SIM + HOST-IO | NET-13 | No on-device viewer; pcap export only |
 
-## Fiber (added 2026-11-11)
+## Fiber (added 2026-11-11; X2 and X0 only)
+
+The X1 is the copper-only model: it has no SFP+ cage, no 10 Gb controller, no fiber test and no VFL (docs/20), so nothing in this section applies to it. Every other capability in this file is on all three models.
 
 | Capability | Status | Validation | Limits |
 |---|---|---|---|

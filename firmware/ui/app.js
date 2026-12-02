@@ -251,7 +251,7 @@ screens.home = () => {
     ${row('poe', 'PoE Analyzer', 'Standard, class, voltage, load test', { glyph: 'poe' })}
     ${row('network', 'Network Diagnostics', 'Link, DHCP, ping, DNS, traceroute', { glyph: 'network' })}
     ${row('speedtest', 'Speed Test', 'Internet and LAN: download, upload, latency', { glyph: 'speed' })}
-    ${row('tool:fiber', 'Fiber Test', 'SFP+ module, light level, link', { glyph: 'fiber' })}
+    ${state.tools.some(t => t.id === 'fiber') ? row('tool:fiber', 'Fiber Test', 'SFP+ module, light level, link', { glyph: 'fiber' }) : ''}
     ${row('wifi', 'Wi-Fi Analyzer', 'Networks, channels, signal', { glyph: 'wifi' })}
     ${row('discovery', 'Device Discovery', 'Switch port, VLAN, neighbours', { glyph: 'discovery' })}
     ${row('reports', 'Test Reports', Object.keys(state.session).length ? Object.keys(state.session).length + ' unsaved result(s)' : 'Saved reports and export', { glyph: 'reports' })}

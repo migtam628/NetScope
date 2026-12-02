@@ -19,8 +19,10 @@ from ..hal.base import Hal, HalError, HalUnsupported
 from ..models import Status, TestResult, worst
 from ..net import poe as poe_tables
 from ..net.speedtest import DEFAULT_SERVER as SPEEDTEST_SERVER
+from ..profiles import get as get_profile
 
 ToolFn = Callable[[Hal, dict], TestResult]
+_FEATURE_NAME = {"fiber": "fiber port", "vfl": "visual fault locator"}
 
 
 @dataclass
@@ -31,16 +33,23 @@ class Tool:
     fn: ToolFn
     disruptive: bool = False
     params: tuple[tuple[str, str, object], ...] = ()  # (name, type, default)
+    requires: str | None = None                       # a netscope.profiles feature this tool needs ("fiber")
 
 
 TOOLS: dict[str, Tool] = {}
 
 
-def tool(id: str, title: str, category: str, disruptive: bool = False, params=()):
+def tool(id: str, title: str, category: str, disruptive: bool = False, params=(), requires: str | None = None):
     def deco(fn: ToolFn) -> ToolFn:
-        TOOLS[id] = Tool(id, title, category, fn, disruptive, tuple(params))
+        TOOLS[id] = Tool(id, title, category, fn, disruptive, tuple(params), requires)
         return fn
     return deco
+
+
+def tools_for(profile) -> dict[str, Tool]:
+    """The tools a model can run: those that need no optional hardware, or whose hardware this model has."""
+    prof = get_profile(profile)
+    return {k: t for k, t in TOOLS.items() if prof.has(t.requires)}
 
 
 def run_tool(hal: Hal, tool_id: str, params: dict | None = None) -> TestResult:
@@ -49,6 +58,10 @@ def run_tool(hal: Hal, tool_id: str, params: dict | None = None) -> TestResult:
     for name, _, default in t.params:
         params.setdefault(name, default)
     res = TestResult(t.id, t.title, provenance=hal.provenance)
+    if not hal.profile.has(t.requires):
+        res.status = Status.NOT_TESTED
+        res.summary = f"The {hal.profile.model} has no {_FEATURE_NAME.get(t.requires, t.requires)}: this test does not apply to it."
+        return res
     if t.disruptive and not params.get("authorized"):
         res.summary = "Not run: this test can disrupt the network and needs explicit authorization."
         return res
@@ -703,7 +716,7 @@ _FIBER_CLEAN = ("Clean both connector end-faces and inspect them; a dirty connec
                 "common cause of low light.")
 
 
-@tool("fiber", "Fiber Port (SFP+)", "fiber")
+@tool("fiber", "Fiber Port (SFP+)", "fiber", requires="fiber")
 def fiber_test(hal: Hal, p: dict) -> TestResult:
     """Module identity, received light and link.  Light levels are the module's own
     diagnostics (typically +/-3 dB), not a calibrated optical power meter."""

@@ -9,7 +9,7 @@ Chromium.  Every image shows simulated data (the status bar says so).
     python demo/capture_screens.py --product X2 --out mechanical/renders/x2/screens
 
 --width widens the UI frame at capture time (the X2's 8 inch panel is 800 x 1280); the firmware UI itself is still
-720 wide, so this shows how the layout reflows, not a shipped build.  --product only rewrites the heading on the home screen, which the UI hard-codes as "NetScope X1": the X2 would
+720 wide, so this shows how the layout reflows, not a shipped build.  --product only rewrites the heading on the home screen when it still reads "NetScope X1": the X2 would
 run the same firmware, and there is no X2 firmware or X2 screen yet.  Nothing else on the screen is touched.
 """
 from __future__ import annotations
@@ -36,7 +36,12 @@ SCREENS = {
 async def run(a) -> None:
     from playwright.async_api import async_playwright
     out = Path(a.out); out.mkdir(parents=True, exist_ok=True)
-    srv = subprocess.Popen([sys.executable, str(HERE / "serve.py"), "--port", str(a.port)],
+    profile = a.profile or {"X2": "x2", "X0": "x0"}.get((a.product or "").upper(), "x1")
+    sys.path.insert(0, str(HERE.parent / "firmware"))
+    from netscope.hal.sim import scenarios_for
+    from netscope.profiles import get as get_profile
+    screens = {k: v for k, v in SCREENS.items() if v[0] in scenarios_for(profile)}       # the X1 has no fiber screen
+    srv = subprocess.Popen([sys.executable, str(HERE / "serve.py"), "--port", str(a.port), "--profile", profile],
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         for _ in range(50):
@@ -51,7 +56,7 @@ async def run(a) -> None:
             if a.width != 720:
                 await pg.add_init_script("document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); "
                                          "s.textContent = '#frame { width: %dpx !important }'; document.head.appendChild(s); })" % a.width)
-            for name, (scenario, tile, taps) in SCREENS.items():
+            for name, (scenario, tile, taps) in screens.items():
                 await pg.goto(f"http://127.0.0.1:{a.port}/")
                 await pg.evaluate("s => fetch('/api/sim/scenario', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({id:s})})", scenario)
                 await pg.reload(); await pg.wait_for_selector("[data-go]")
@@ -67,7 +72,7 @@ async def run(a) -> None:
             await b.close()
     finally:
         srv.terminate()
-    print(f"{len(SCREENS)} screens in {out}")
+    print(f"{len(screens)} screens in {out} ({get_profile(profile).model})")
 
 
 def main(argv=None) -> int:
@@ -77,6 +82,8 @@ def main(argv=None) -> int:
     p.add_argument("--scale", type=float, default=1.5)
     p.add_argument("--chrome", default=None)
     p.add_argument("--width", type=int, default=720, help="panel width in pixels (720 for the X1, 800 for the X2's 8 inch panel)")
+    p.add_argument("--profile", choices=["x1", "x2", "x0"], default=None,
+                   help="which model's engine to run (default: from --product, else x1: no fiber row, no fiber screen)")
     p.add_argument("--product", default=None, help='rewrite the home heading "NetScope X1" to "NetScope <product>" (X2 images)')
     asyncio.run(run(p.parse_args(argv)))
     return 0

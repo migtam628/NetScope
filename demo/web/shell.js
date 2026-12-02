@@ -154,8 +154,9 @@
   async function loadScenarios() {
     const data = await sapi('sim/scenarios');
     current = data.current; titles = Object.fromEntries(data.scenarios.map(s => [s.id, s.title]));
+    TOUR = TOUR.filter(t => titles[t.sc]); renderSteps();      // a model without a fiber port has no fiber step
     const known = new Set(GROUPS.flatMap(g => g[1]));
-    const groups = [...GROUPS, ['Other', data.scenarios.map(s => s.id).filter(i => !known.has(i))]].filter(g => g[1].length);
+    const groups = [...GROUPS, ['Other', data.scenarios.map(s => s.id).filter(i => !known.has(i))]].filter(g => g[1].some(i => titles[i]));
     $('#scenarios').innerHTML = groups.map(([name, ids]) => `<div class="group">${esc(name)}</div>` +
       ids.filter(i => titles[i]).map(i => `<button class="sc${i === current ? ' active' : ''}" data-sc="${i}"><span class="t">${esc(titles[i])}</span><span class="o">${esc(FN[OPENS[i] || 'auto'][0])}</span></button>`).join('')).join('');
     $$('#scenarios .sc').forEach(b => b.addEventListener('click', () => { stopTour(); applyScenario(b.dataset.sc, OPENS[b.dataset.sc] || 'auto'); }));
@@ -197,7 +198,7 @@
   }
 
   // ------------------------------------------------------------ guided tour
-  const TOUR = [
+  let TOUR = [
     { sc: 'healthy', fn: 'auto', say: '<b>Auto Diagnose</b> runs the whole chain, cable to internet, and says what is wrong in plain words.', hold: 4200 },
     { sc: 'open_pair', fn: 'cable', say: '<b>Cable Test</b>: the wiremap shows each pair. Here a pair is open, with the distance to the fault.', hold: 4800 },
     { sc: 'short', fn: 'cable', say: 'A <b>short</b> between conductors is drawn on the wiremap too.', hold: 4200 },
@@ -213,7 +214,8 @@
   const setCaption = html => { $('#caption').innerHTML = html; };
   const defaultCaption = 'Tap the screen, press the keys on the device, or use your keyboard.';
   setCaption(defaultCaption);
-  $('#steps').innerHTML = TOUR.map(t => `<li>${esc((FN[t.fn] || [t.fn])[0])}${t.save ? ' and save a report' : ''}<span class="dim"> - ${esc(t.sc.replace(/_/g, ' '))}</span></li>`).join('');
+  const renderSteps = () => { $('#steps').innerHTML = TOUR.map(t => `<li>${esc((FN[t.fn] || [t.fn])[0])}${t.save ? ' and save a report' : ''}<span class="dim"> - ${esc(t.sc.replace(/_/g, ' '))}</span></li>`).join(''); };
+  renderSteps();
 
   async function saveReport(my) {
     const ctx = await until(() => { const b = ui('#k-ctx'); return b && !b.hidden && b; }, 5000); if (!ctx) return;
