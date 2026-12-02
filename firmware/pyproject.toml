@@ -9,7 +9,7 @@ dependencies = ["aiohttp>=3.9", "fpdf2>=2.7"]
 [project.optional-dependencies]
 device = ["pyserial>=3.5"]
 ble = ["cryptography>=42"]            # the Bluetooth link of the phone app (X0, and X1/X2 with a radio)
-dev = ["pytest>=8", "cryptography>=42"]
+dev = ["pytest>=8", "cryptography>=42", "pyyaml>=6"]   # pyyaml: the product-line tests read hardware/variants.yaml
 
 [project.scripts]
 netscope = "netscope.__main__:main"

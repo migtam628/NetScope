@@ -27,17 +27,17 @@ def _load(name: str, path: Path):
 
 @pytest.fixture(scope="module")
 def variants():
-    return yaml.safe_load((ROOT / "hardware" / "variants.yaml").read_text())["models"]
+    return yaml.safe_load((ROOT / "hardware" / "variants.yaml").read_text(encoding="utf-8"))["models"]
 
 
 @pytest.fixture(scope="module")
 def netlist():
-    return yaml.safe_load((ROOT / "hardware" / "netlist" / "netscope-x1.yaml").read_text())
+    return yaml.safe_load((ROOT / "hardware" / "netlist" / "netscope-x1.yaml").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module")
 def bom():
-    with (ROOT / "hardware" / "bom" / "bom.csv").open(newline="") as f:
+    with (ROOT / "hardware" / "bom" / "bom.csv").open(newline="", encoding="utf-8") as f:
         return list(csv.DictReader(f))
 
 
@@ -79,7 +79,7 @@ def test_the_line_up_in_one_place(variants):
 def test_the_main_board_is_still_the_superset(netlist):
     """Leaving parts off does not delete them from the design: the X2 and X0 need them."""
     assert {"U70", "J32"} <= set(netlist["components"])
-    fp = yaml.safe_load((ROOT / "hardware" / "pcb" / "floorplan.yaml").read_text())
+    fp = yaml.safe_load((ROOT / "hardware" / "pcb" / "floorplan.yaml").read_text(encoding="utf-8"))
     placed = {i[0] for b in fp["boards"].values() for i in b["place"]}
     assert {"U70", "J32"} <= placed
 
